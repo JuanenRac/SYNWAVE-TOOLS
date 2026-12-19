@@ -1,0 +1,21 @@
+{
+  "schema_version": "1.0",
+  "ecosystem": "SYNWAVE",
+  "name": "SYNWAVE-TOOLS",
+  "version": "0.0.1",
+  "role": "Validators, diagnostics and helpers",
+  "stack": "Python 3.11+",
+  "technologies": [
+    "Python",
+    "Validators"
+  ],
+  "deployment_target": "Developer workstation",
+  "maturity": "scaffolding",
+  "evidence": "none",
+  "hardware_bound": false,
+  "family": "Support",
+  "parent": "SYNWAVE-CORE",
+  "native_version": "0.0.1",
+  "build": "python -m unittest discover -s tests",
+  "notes": "Repository skeleton. Command that reads the manifests of the SYNWAVE checkouts and reports problems; tests. Nothing has run on SYNWAVE hardware."
+}
