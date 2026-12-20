@@ -1,6 +1,6 @@
 # =============================================================================
 # SYNWAVE - src/synwave_tools/__main__.py
-# Copyright (C) 2026 JuanenRac (Electro Hobby 3D)
+# Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
 # GPL-3.0-or-later - see LICENSE
 # =============================================================================
 """python -m synwave_tools <folder>: what the SYNWAVE checkouts in a folder say about themselves."""
