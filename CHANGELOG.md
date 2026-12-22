@@ -8,6 +8,10 @@ All notable changes to this project are documented here.
 
 - Tests for the manifest scan: unreadable, truncated, binary and incomplete manifests, name mismatch, ignored entries, missing folder and ordering.
 
+### Fixed
+
+- The manifest scan turns the name, the version and the maturity into text, so a manifest that holds a number, a null or a list in one of them no longer breaks the printed table; covered by a test.
+
 ### Changed
 
 - The name and e-mail of the author are now in the file headers and in an author section of the README in the eight languages.
