@@ -14,6 +14,10 @@ All notable changes to this project are documented here.
 - README (eight languages): SYNWAVE-UPDATER added to the related repositories.
 - The workflows use the newer pinned versions of the actions they call.
 
+### Fixed
+
+- The manifest scan treats a manifest that is valid JSON but not an object as invalid and keeps scanning the other checkouts; regression test.
+
 ## [0.0.1]
 
 - Repository skeleton: Command that reads the manifests of the SYNWAVE checkouts and reports problems; tests.

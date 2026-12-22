@@ -19,9 +19,11 @@ def scan(folder: Path) -> tuple[list[tuple[str, str, str]], list[str]]:
             continue
         try:
             manifest = json.loads((checkout / "synwave.project.json").read_text(encoding="utf-8"))
+            if not isinstance(manifest, dict):
+                raise TypeError("the manifest is not an object")
             rows.append((manifest["name"], manifest["version"], manifest["maturity"]))
             if manifest["name"] != checkout.name:
                 problems.append(f"{checkout.name}: the manifest says {manifest['name']}")
-        except (OSError, ValueError, KeyError) as error:
+        except (OSError, ValueError, KeyError, TypeError, AttributeError) as error:
             problems.append(f"{checkout.name}: {error.__class__.__name__}")
     return rows, problems
