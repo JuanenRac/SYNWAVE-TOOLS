@@ -4,6 +4,10 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+### Added
+
+- Tests for the manifest scan: unreadable, truncated, binary and incomplete manifests, name mismatch, ignored entries, missing folder and ordering.
+
 ### Changed
 
 - The name and e-mail of the author are now in the file headers and in an author section of the README in the eight languages.
