@@ -64,6 +64,16 @@ Ningún componente del producto depende de ellas en ejecución.
 
 Un comando que lee el manifiesto de cada copia de SYNWAVE junto a él e informa de versiones y problemas, con pruebas.
 
+## 📸 Capturas de pantalla
+
+Salida real de los comandos que se ven, dibujada como imagen por `tools/screenshots.py` (workflow `Screenshots`). Lee los manifiestos de los repositorios públicos: versiones y madurez tal como estaban al tomar la imagen.
+
+<p align="center">
+  <img src="docs/screenshots/manifest-scan.png" alt="Lectura de los manifiestos de la familia" width="90%">
+  <br>
+  <sub>Lectura de los manifiestos de la familia</sub>
+</p>
+
 ## 📊 Estado del proyecto
 
 | Elemento | Estado |

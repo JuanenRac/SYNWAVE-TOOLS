@@ -6,6 +6,7 @@ All notable changes to this project are documented here.
 
 ### Added
 
+- Screenshots in the README files (`docs/screenshots`), with `tools/screenshots.py` and the `Screenshots` workflow that take them again. They show the real output over the manifests of the public repositories.
 - Tests for the manifest scan: unreadable, truncated, binary and incomplete manifests, name mismatch, ignored entries, missing folder and ordering.
 
 ### Fixed

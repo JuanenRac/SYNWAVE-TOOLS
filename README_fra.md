@@ -64,6 +64,16 @@ Aucun composant du produit n'en dépend à l'exécution.
 
 Une commande qui lit le manifeste de chaque copie SYNWAVE voisine et signale versions et problèmes, avec des tests.
 
+## 📸 Captures d'écran
+
+Sortie réelle des commandes affichées, dessinée en image par `tools/screenshots.py` (workflow `Screenshots`). La commande lit les manifestes des dépôts publics : versions et maturité au moment de la prise de l'image.
+
+<p align="center">
+  <img src="docs/screenshots/manifest-scan.png" alt="Lecture des manifestes de la famille" width="90%">
+  <br>
+  <sub>Lecture des manifestes de la famille</sub>
+</p>
+
 ## 📊 État du projet
 
 | Élément | État |
