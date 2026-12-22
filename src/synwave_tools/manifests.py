@@ -21,9 +21,11 @@ def scan(folder: Path) -> tuple[list[tuple[str, str, str]], list[str]]:
             manifest = json.loads((checkout / "synwave.project.json").read_text(encoding="utf-8"))
             if not isinstance(manifest, dict):
                 raise TypeError("the manifest is not an object")
-            rows.append((manifest["name"], manifest["version"], manifest["maturity"]))
-            if manifest["name"] != checkout.name:
-                problems.append(f"{checkout.name}: the manifest says {manifest['name']}")
+            # Any JSON value can sit in a field: shown as text, so the table never breaks on a number or a null.
+            name, version, maturity = str(manifest["name"]), str(manifest["version"]), str(manifest["maturity"])
+            rows.append((name, version, maturity))
+            if name != checkout.name:
+                problems.append(f"{checkout.name}: the manifest says {name}")
         except (OSError, ValueError, KeyError, TypeError, AttributeError) as error:
             problems.append(f"{checkout.name}: {error.__class__.__name__}")
     return rows, problems
