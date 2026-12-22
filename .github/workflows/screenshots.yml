@@ -1,0 +1,56 @@
+# =============================================================================
+# SYNWAVE - Screenshots of the README
+# Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+# GPL-3.0-or-later - see LICENSE
+# =============================================================================
+
+# Started by hand, or by a push to a branch named screenshots/*. It runs the software of this repository and uploads the pictures as one
+# artifact; copy them to docs/screenshots and commit them.
+
+name: Screenshots
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ["screenshots/**"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: screenshots-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  capture:
+    name: Capture
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.11"
+      - name: Clone the public SYNWAVE repositories next to each other
+        run: |
+          mkdir -p "$RUNNER_TEMP/family"
+          for name in ANDROID BROADCAST CONTROL CORE DOCS ENCODER FIRMWARE FPGA HARDWARE HMI INFRA MEDIA MUX OS PA POWER RF RF-ANALYZER SDK SERVER STUDIO TEST TOOLS UPDATER WATCH-ANDROID; do
+            git clone --quiet --depth 1 "https://github.com/JuanenRac/SYNWAVE-$name.git" "$RUNNER_TEMP/family/SYNWAVE-$name"
+          done
+      - name: Capture
+        env:
+          SYNWAVE_FAMILY_DIR: ${{ runner.temp }}/family
+        run: |
+          python -m pip install pillow==11.3.0
+          python tools/screenshots.py
+      - name: Upload the screenshots
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: screenshots
+          path: docs/screenshots/*.png
+          if-no-files-found: error
+          retention-days: 7
