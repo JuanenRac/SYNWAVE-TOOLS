@@ -64,6 +64,16 @@ Nenhum componente do produto depende delas em execução.
 
 Um comando que lê o manifesto de cada cópia SYNWAVE ao lado e indica versões e problemas, com testes.
 
+## 📸 Capturas de ecrã
+
+Saída real dos comandos apresentados, desenhada como imagem por `tools/screenshots.py` (workflow `Screenshots`). Lê os manifestos dos repositórios públicos: versões e maturidade tal como estavam quando a imagem foi obtida.
+
+<p align="center">
+  <img src="docs/screenshots/manifest-scan.png" alt="Leitura dos manifestos da família" width="90%">
+  <br>
+  <sub>Leitura dos manifestos da família</sub>
+</p>
+
 ## 📊 Estado do projeto
 
 | Item | Estado |

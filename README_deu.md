@@ -64,6 +64,16 @@ Keine Produktkomponente hängt zur Laufzeit von ihnen ab.
 
 Ein Befehl, der das Manifest jedes benachbarten SYNWAVE-Checkouts liest und Versionen und Probleme meldet, mit Tests.
 
+## 📸 Bildschirmfotos
+
+Echte Ausgabe der gezeigten Befehle, als Bild gezeichnet von `tools/screenshots.py` (Workflow `Screenshots`). Gelesen werden die Manifeste der öffentlichen Repositories: Versionen und Reifegrad zum Zeitpunkt der Aufnahme.
+
+<p align="center">
+  <img src="docs/screenshots/manifest-scan.png" alt="Durchsicht der Manifeste der Familie" width="90%">
+  <br>
+  <sub>Durchsicht der Manifeste der Familie</sub>
+</p>
+
 ## 📊 Projektstatus
 
 | Punkt | Stand |

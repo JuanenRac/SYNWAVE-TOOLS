@@ -64,6 +64,16 @@ SYNWAVE 是一个数字 FM（87-108 MHz）与 DAB（174-230 MHz）发射机/激�
 
 一个读取相邻各 SYNWAVE 检出目录清单并报告版本与问题的命令，附带测试。
 
+## 📸 屏幕截图
+
+所示命令的真实输出，由 `tools/screenshots.py`（工作流 `Screenshots`）绘制成图片。读取公开仓库的清单：版本和成熟度为截图时的状态。
+
+<p align="center">
+  <img src="docs/screenshots/manifest-scan.png" alt="扫描全系列的清单" width="90%">
+  <br>
+  <sub>扫描全系列的清单</sub>
+</p>
+
 ## 📊 项目状态
 
 | 项目 | 状态 |

@@ -64,6 +64,16 @@ Nessun componente del prodotto dipende da essi in esecuzione.
 
 Un comando che legge il manifesto di ogni copia SYNWAVE accanto e segnala versioni e problemi, con test.
 
+## 📸 Schermate
+
+Output reale dei comandi mostrati, disegnato come immagine da `tools/screenshots.py` (workflow `Screenshots`). Legge i manifest dei repository pubblici: versioni e maturità al momento dell'immagine.
+
+<p align="center">
+  <img src="docs/screenshots/manifest-scan.png" alt="Scansione dei manifest della famiglia" width="90%">
+  <br>
+  <sub>Scansione dei manifest della famiglia</sub>
+</p>
+
 ## 📊 Stato del progetto
 
 | Voce | Stato |

@@ -64,6 +64,16 @@ No product component depends on them at run time.
 
 A command that reads the manifest of every SYNWAVE checkout next to it and reports versions and problems, with tests.
 
+## 📸 Screenshots
+
+Real output of the commands shown, drawn as pictures by `tools/screenshots.py` (workflow `Screenshots`). It reads the manifests of the public repositories: versions and maturity as they were when the picture was taken.
+
+<p align="center">
+  <img src="docs/screenshots/manifest-scan.png" alt="Scan of the manifests of the family" width="90%">
+  <br>
+  <sub>Scan of the manifests of the family</sub>
+</p>
+
 ## 📊 Project status
 
 | Item | State |
