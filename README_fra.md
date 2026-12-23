@@ -62,7 +62,7 @@ Aucun composant du produit n'en dépend à l'exécution.
 
 ## 🔧 Ce qui existe aujourd'hui
 
-Une commande qui lit le manifeste de chaque copie SYNWAVE voisine et signale versions et problèmes, avec des tests.
+Une commande qui lit le manifeste de chaque copie SYNWAVE voisine et signale versions et problèmes, avec des tests. Il propose aussi un calculateur de plan de fréquences et un vérificateur d'enregistrements de journal selon le schéma de SYNWAVE-CORE.
 
 ## 📸 Captures d'écran
 
@@ -79,7 +79,7 @@ Sortie réelle des commandes affichées, dessinée en image par `tools/screensho
 | Élément | État |
 |---|---|
 | Ossature, tests et CI | 🟡 |
-| Fonctions | 💡 |
+| Fonctions | 🟡 |
 | Validation sur matériel réel | 🔴 |
 
 🟡 commencé, 💡 prévu, 🔴 non fait.

@@ -62,7 +62,7 @@ Ningún componente del producto depende de ellas en ejecución.
 
 ## 🔧 Qué hay hoy
 
-Un comando que lee el manifiesto de cada copia de SYNWAVE junto a él e informa de versiones y problemas, con pruebas.
+Un comando que lee el manifiesto de cada copia de SYNWAVE junto a él e informa de versiones y problemas, con pruebas. Tiene además una calculadora del plan de frecuencias y un comprobador de registros contra el esquema de SYNWAVE-CORE.
 
 ## 📸 Capturas de pantalla
 
@@ -79,7 +79,7 @@ Salida real de los comandos que se ven, dibujada como imagen por `tools/screensh
 | Elemento | Estado |
 |---|---|
 | Esqueleto, pruebas y CI | 🟡 |
-| Funciones | 💡 |
+| Funciones | 🟡 |
 | Validación en hardware real | 🔴 |
 
 🟡 empezado, 💡 previsto, 🔴 sin hacer.
