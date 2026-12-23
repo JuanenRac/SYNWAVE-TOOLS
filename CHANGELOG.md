@@ -6,6 +6,7 @@ All notable changes to this project are documented here.
 
 ### Added
 
+- Documentation of the tests (`docs/TESTING.md`).
 - Frequency plan calculator (`python -m synwave_tools.frequency_plan`): where the carriers of a profile, their images, harmonics and third order products fall, with BLOCK and WARNING findings; the converter figures are read from a private file outside the repository. Calculation only, never "validated"; host tests.
 - Log checker (`python -m synwave_tools.records`): JSON records, one per line, against a schema read from a SYNWAVE-CORE checkout, and missing or repeated event sequence numbers.
 
