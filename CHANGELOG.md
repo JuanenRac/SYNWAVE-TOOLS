@@ -4,6 +4,10 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+### Changed
+
+- README screenshot of the manifest scan taken again with the current repositories, SYNWAVE-IOS included.
+
 ## [0.0.1] - Frequency plan calculator and log checker
 
 - Repository skeleton: Command that reads the manifests of the SYNWAVE checkouts and reports problems; tests.

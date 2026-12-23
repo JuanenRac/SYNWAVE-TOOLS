@@ -38,7 +38,7 @@ jobs:
       - name: Clone the public SYNWAVE repositories next to each other
         run: |
           mkdir -p "$RUNNER_TEMP/family"
-          for name in ANDROID BROADCAST CONTROL CORE DOCS ENCODER FIRMWARE FPGA HARDWARE HMI INFRA MEDIA MUX OS PA POWER RF RF-ANALYZER SDK SERVER STUDIO TEST TOOLS UPDATER WATCH-ANDROID; do
+          for name in ANDROID BROADCAST CONTROL CORE DOCS ENCODER FIRMWARE FPGA HARDWARE HMI INFRA IOS MEDIA MUX OS PA POWER RF RF-ANALYZER SDK SERVER STUDIO TEST TOOLS UPDATER WATCH-ANDROID; do
             git clone --quiet --depth 1 "https://github.com/JuanenRac/SYNWAVE-$name.git" "$RUNNER_TEMP/family/SYNWAVE-$name"
           done
       - name: Capture
