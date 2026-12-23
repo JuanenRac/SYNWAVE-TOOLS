@@ -62,7 +62,7 @@ Nessun componente del prodotto dipende da essi in esecuzione.
 
 ## 🔧 Cosa c'è oggi
 
-Un comando che legge il manifesto di ogni copia SYNWAVE accanto e segnala versioni e problemi, con test.
+Un comando che legge il manifesto di ogni copia SYNWAVE accanto e segnala versioni e problemi, con test. Ha anche un calcolatore del piano di frequenze e un controllo dei record di log rispetto allo schema di SYNWAVE-CORE.
 
 ## 📸 Schermate
 
@@ -79,7 +79,7 @@ Output reale dei comandi mostrati, disegnato come immagine da `tools/screenshots
 | Voce | Stato |
 |---|---|
 | Scheletro, test e CI | 🟡 |
-| Funzioni | 💡 |
+| Funzioni | 🟡 |
 | Validazione su hardware reale | 🔴 |
 
 🟡 avviato, 💡 previsto, 🔴 non fatto.

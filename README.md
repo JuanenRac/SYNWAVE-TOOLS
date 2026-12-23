@@ -62,7 +62,7 @@ No product component depends on them at run time.
 
 ## 🔧 What is here today
 
-A command that reads the manifest of every SYNWAVE checkout next to it and reports versions and problems, with tests.
+A command that reads the manifest of every SYNWAVE checkout next to it and reports versions and problems, with tests. It also has a frequency plan calculator and a checker of log records against the schema of SYNWAVE-CORE.
 
 ## 📸 Screenshots
 
@@ -79,7 +79,7 @@ Real output of the commands shown, drawn as pictures by `tools/screenshots.py` (
 | Item | State |
 |---|---|
 | Skeleton, tests and CI | 🟡 |
-| Features | 💡 |
+| Features | 🟡 |
 | Validation on real hardware | 🔴 |
 
 🟡 started, 💡 planned, 🔴 not done.

@@ -8,6 +8,6 @@ Flow: Checkouts (manifests) -> SYNWAVE-TOOLS (validators) -> Developer (report).
 
 ## Today
 
-A command that reads the manifest of every SYNWAVE checkout next to it and reports versions and problems, with tests.
+A command that reads the manifest of every SYNWAVE checkout next to it and reports versions and problems, with tests. It also has a frequency plan calculator and a checker of log records against the schema of SYNWAVE-CORE.
 
 ![Architecture](../images/architecture.svg)

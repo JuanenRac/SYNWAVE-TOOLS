@@ -62,7 +62,7 @@ Nenhum componente do produto depende delas em execução.
 
 ## 🔧 O que existe hoje
 
-Um comando que lê o manifesto de cada cópia SYNWAVE ao lado e indica versões e problemas, com testes.
+Um comando que lê o manifesto de cada cópia SYNWAVE ao lado e indica versões e problemas, com testes. Tem ainda uma calculadora do plano de frequências e um verificador de registos face ao esquema do SYNWAVE-CORE.
 
 ## 📸 Capturas de ecrã
 
@@ -79,7 +79,7 @@ Saída real dos comandos apresentados, desenhada como imagem por `tools/screensh
 | Item | Estado |
 |---|---|
 | Esqueleto, testes e CI | 🟡 |
-| Funcionalidades | 💡 |
+| Funcionalidades | 🟡 |
 | Validação em hardware real | 🔴 |
 
 🟡 iniciado, 💡 previsto, 🔴 por fazer.

@@ -62,7 +62,7 @@ Keine Produktkomponente hängt zur Laufzeit von ihnen ab.
 
 ## 🔧 Was heute vorhanden ist
 
-Ein Befehl, der das Manifest jedes benachbarten SYNWAVE-Checkouts liest und Versionen und Probleme meldet, mit Tests.
+Ein Befehl, der das Manifest jedes benachbarten SYNWAVE-Checkouts liest und Versionen und Probleme meldet, mit Tests. Dazu kommen ein Frequenzplanrechner und ein Prüfer für Protokolleinträge gegen das Schema von SYNWAVE-CORE.
 
 ## 📸 Bildschirmfotos
 
@@ -79,7 +79,7 @@ Echte Ausgabe der gezeigten Befehle, als Bild gezeichnet von `tools/screenshots.
 | Punkt | Stand |
 |---|---|
 | Grundgerüst, Tests und CI | 🟡 |
-| Funktionen | 💡 |
+| Funktionen | 🟡 |
 | Prüfung auf echter Hardware | 🔴 |
 
 🟡 begonnen, 💡 geplant, 🔴 nicht erfolgt.
