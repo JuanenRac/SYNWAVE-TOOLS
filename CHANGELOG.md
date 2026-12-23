@@ -4,6 +4,14 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+### Fixed
+
+- The frequency plan refuses a number too large for a float (in the profile or in the variants file) with its error code instead of ending with a traceback.
+
+### Added
+
+- Tests of the exact band and bandwidth limits, of cut and damaged inputs, of seeded losses in an event log and of the exit code of the repository listing.
+
 ### Added
 
 - Documentation of the tests (`docs/TESTING.md`).
