@@ -5,7 +5,7 @@
 # =============================================================================
 
 # odr-dabmux of the distribution makes one ensemble; eti-tools (MPL-2.0, with the Reed-Solomon library ka9q-fec) and
-# odr-dabmod (with its ZeroMQ input, which the package of the distribution lacks) read what synwave_tools.convert writes,
+# odr-dabmod (with its ZeroMQ input, which the package of the distribution lacks and later series dropped) read what synwave_tools.convert writes,
 # and odr-dabmux and na2ts write what it reads. eti-tools, ka9q-fec and odr-dabmod are built on the runner from fixed
 # commits of their own repositories: nothing of them is part of this one. Simulated data, no radio.
 
@@ -32,7 +32,7 @@ jobs:
     env:
       FEC_COMMIT: 8b843ea04acc26d159ef052da812290877ba8479
       ETI_TOOLS_COMMIT: a5aafd292478f7eb8a54185b55057b442fb54556
-      DABMOD_COMMIT: f2b1c5b7816ac28e4934b22b77dd9e827c94203a # v3.2.1
+      DABMOD_COMMIT: 451a7fa16bb119d941cea29d76229a971f4e3cdc # v2.6.0, the last series with the ZeroMQ input
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
