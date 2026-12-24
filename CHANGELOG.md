@@ -4,6 +4,16 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+### Added
+
+- Analyzer of ETI(NI) streams (`python -m synwave_tools.eti`): frame synchronisation, both CRCs, lengths and padding, frame count and phase, time
+  stamps (TIST), the FIC (FIB CRCs, FIG 0 and the labels) and whether the sub-channels, services and protection it describes agree with the frames.
+  Text and JSON report, exit codes for CI, and the bytes of one sub-channel can be written to a file.
+- Analyzer of EDI streams (`python -m synwave_tools.edi`): AF packets, TAG and DETI items, PFT fragments with Reed-Solomon restoration of lost ones,
+  lost, repeated and late packets and time stamps; from a file or from UDP datagrams.
+- Workflow `MUX output`: builds `synwave-muxd` of SYNWAVE-MUX and reads its ETI file, EDI file and EDI over UDP with the analyzers (simulated data).
+- Tests of both analyzers with invented multiplexes, damaged and random input.
+
 - README (eight languages): the quick facts give the number of automated tests. The list of repositories includes SYNWAVE-IOS.
 
 ### Changed
