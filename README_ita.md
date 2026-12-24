@@ -45,7 +45,7 @@ GPL-3.0-or-later - see LICENSE
 | Tecnologie | Python 3.11+ |
 | Destinazione | Postazione di sviluppo |
 | Licenza | GPL-3.0-or-later |
-| Test | 54 (`unittest`) |
+| Test | 64 (`unittest`) |
 
 ## 📡 Che cos'è
 
@@ -63,7 +63,7 @@ Nessun componente del prodotto dipende da essi in esecuzione.
 
 ## 🔧 Cosa c'è oggi
 
-Un comando che legge il manifesto di ogni copia SYNWAVE accanto e segnala versioni e problemi, con test. Ha anche un calcolatore del piano di frequenze e un controllo dei record di log rispetto allo schema di SYNWAVE-CORE. Due analizzatori leggono flussi DAB ETI(NI) ed EDI; non condividono nulla con il codice che produce i flussi, quindi possono verificarlo. Un lettore di sottocanali DAB+ controlla le supertrame audio ed estrae l'etichetta dinamica e lo slideshow; non decodifica l'audio.
+Un comando che legge il manifesto di ogni copia SYNWAVE accanto e segnala versioni e problemi, con test. Ha anche un calcolatore del piano di frequenze e un controllo dei record di log rispetto allo schema di SYNWAVE-CORE. Due analizzatori leggono flussi DAB ETI(NI) ed EDI; non condividono nulla con il codice che produce i flussi, quindi possono verificarlo. Un lettore audio prende un sottocanale da ETI o EDI: il suono DAB in WAV, le supertrame audio e le unità di accesso DAB+ (il suono AAC solo con un decodificatore fornito da voi), l'etichetta dinamica e lo slideshow.
 
 ## 📸 Schermate
 
