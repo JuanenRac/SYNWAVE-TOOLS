@@ -9,6 +9,8 @@ ensemble of odr-dabmux. Simulated data, no radio.
 
     python3 tools/formats_check.py WORK_DIR ETI_TOOLS_DIR
 
+na2ni gives a second frame of its own when it starts, so one frame of its output may differ.
+
 eti-tools reads what the converter writes (na2ni the G.704 line, ts2na and fedi2eti the transport streams) and writes a
 transport stream the converter reads (na2ts); odr-dabmux publishes over ZeroMQ and odr-dabmod subscribes to the
 converter. All are run as programs: nothing of them is part of this repository.
@@ -28,11 +30,11 @@ FRAMES = base.FRAMES
 
 def differences(got: list, theirs: list) -> tuple[int, int, str]:
     """(where `got` starts in `theirs`, how many of its frames are equal, what differs in the first that do not)."""
-    at = next((theirs.index(frame) for frame in got[:20] if frame in theirs), 0)
-    at = max(0, at - next((i for i, frame in enumerate(got[:20]) if frame in theirs), 0))
+    at = max(0, next((theirs.index(frame) - i for i, frame in enumerate(got[:20]) if frame in theirs), 0))
     wrong = [i for i, (a, b) in enumerate(zip(got, theirs[at:])) if a != b]
     names = ("count", "phase", "mode", "fic", "streams")
     detail = "".join(f"; frame {i} differs in {[n for n, a, b in zip(names, got[i], theirs[at + i]) if a != b]}"
+                     + (f" (it is frame {theirs.index(got[i])})" if got[i] in theirs else " (it is none of them)")
                      for i in wrong[:3])
     return at, sum(a == b for a, b in zip(got, theirs[at:])), detail
 

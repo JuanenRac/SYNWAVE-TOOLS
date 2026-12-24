@@ -5,10 +5,12 @@ All notable changes to this project are documented here.
 ## [Unreleased]
 
 - Workflow `Formats`: eti-tools reads the ETI(NA), the transport streams and the MPE the converter writes (also with bytes lost, which its
-  error correction restores) and writes a transport stream it reads; odr-dabmux publishes to it over ZeroMQ and odr-dabmod subscribes to it
+  error correction restores) and writes a transport stream it reads; odr-dabmux publishes to it over ZeroMQ and odr-dabmod (built on the
+  runner with its ZeroMQ input) subscribes to it
   (simulated data).
 - Workflow `Convert` no longer fails by chance: the last EDI packet odr-dabmux may leave half sent is not counted, the two programs that do not
-  give the same bytes every time are compared with a tolerance (odr-dabmod) or run again (dablin), and the converter says which port it listens on
+  give the same bytes every time (odr-dabmod) is compared with a tolerance, the sound asked of dablin is no longer longer than what it gives
+  for some ensembles, and the converter says which port it listens on
   so that nothing is sent before it does.
 - Stream converter: ETI(NA, G.704), both variants (5592 and 5376), is read and written; a line is found wherever it starts, also shifted by bits or
   inverted, and its Reed-Solomon code corrects wrong bytes.

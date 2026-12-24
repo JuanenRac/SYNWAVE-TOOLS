@@ -11,9 +11,8 @@
 odr-dabmux writes the same frames as ETI raw, streamed and framed files and as EDI with PFT over UDP; dablin and
 odr-dabmod read what the converter writes. All three are run as programs: nothing of them is part of this repository.
 
-Neither of the last two gives the same bytes every time for the same input, so both are compared with what they make
-from the file of odr-dabmux itself: odr-dabmod rounds its samples differently from one run to the next (they are compared
-within one part in 100 000) and dablin is run again when its two sounds differ.
+odr-dabmod does not give the same bytes every time for the same input: its samples differ in the last bits of the float
+from one run to the next, so its signals are compared within one part in 100 000.
 """
 from __future__ import annotations
 
@@ -33,7 +32,6 @@ from synwave_tools import convert, transport  # noqa: E402
 FRAMES = 300
 TRANSMISSION_FRAME = 196608 * 8  # bytes of one of mode I, complex float samples
 TOLERANCE = 1e-5  # of the peak
-DABLIN_RUNS = 6
 LOSSES = 2  # fragments odr-dabmux protects against
 failures: list[str] = []
 rows = ["| measure | result |", "|---|---|"]
@@ -186,25 +184,17 @@ def main() -> int:
     done = ours(folder, "ref.eti", "our.edi")
     expect("ETI to EDI", done.returncode == 0)
     expect("our EDI carries the frames of their ETI", logical(folder / "our.edi") == theirs)
-    sounds: dict[str, list[bytes]] = {"eti": [], "edi": []}
-    same = False
-    for attempt in range(DABLIN_RUNS):
-        for kind, name in (("eti", "ref.eti"), ("edi", "our.edi")):
-            run = subprocess.run(["dablin", "-f", kind, "-s", "0x4002", "-p", name], cwd=folder, capture_output=True,
-                                 timeout=120)
-            sounds[kind].append(run.stdout)
-            if not run.stdout:
-                print(run.returncode, run.stderr.decode(errors="replace")[-4000:])
-        same = any(sound in sounds["eti"] for sound in sounds["edi"])
-        if same or not sounds["edi"][-1]:
-            break
-        a, b = sounds["eti"][-1], sounds["edi"][-1]
-        unit = 9216  # one frame of layer II in float samples
-        differ = [i for i in range(min(len(a), len(b)) // unit) if a[i * unit:(i + 1) * unit] != b[i * unit:(i + 1) * unit]]
-        print(f"dablin run {attempt + 1}: {len(differ)} audio frames differ, the first {differ[:10]}")
+    sounds = []
+    for kind, name in (("eti", "ref.eti"), ("edi", "our.edi")):
+        run = subprocess.run(["dablin", "-f", kind, "-s", "0x4002", "-p", name], cwd=folder, capture_output=True,
+                             timeout=120)
+        sounds.append(run.stdout)
+        if not run.stdout:
+            print(run.returncode, run.stderr.decode(errors="replace")[-4000:])
+    # dablin starts the sound when it has read enough of the FIC: of the 7.2 s of the file, about 5 s come out, a few
+    # frames more or less from one ensemble of odr-dabmux to another. At least 4 s are asked for (float stereo).
     expect("dablin gives the same sound from our EDI as from their ETI",
-           len(sounds["eti"][0]) > 48000 * 8 * 5 and same,
-           f"({len(sounds['eti'][0])} and {len(sounds['edi'][0])} bytes, {len(sounds['eti'])} runs of each)")
+           len(sounds[0]) > 48000 * 8 * 4 and sounds[0] == sounds[1], f"({len(sounds[0])} and {len(sounds[1])} bytes)")
 
     # odr-dabmod reads the EDI with PFT written here, over UDP
     iq = {}
