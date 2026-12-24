@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- Receivers and servers bind 127.0.0.1 unless an address is written (every interface only with `0.0.0.0`), now also when the empty address
+  reaches the socket code directly; a multicast receiver refuses what is not a group. The command line already behaved so; the help says it.
 - Workflow `Formats`: eti-tools reads the ETI(NA), the transport streams and the MPE the converter writes (also with bytes lost, which its
   error correction restores) and writes a transport stream it reads; odr-dabmux publishes to it over ZeroMQ and odr-dabmod (built on the
   runner with its ZeroMQ input) subscribes to it

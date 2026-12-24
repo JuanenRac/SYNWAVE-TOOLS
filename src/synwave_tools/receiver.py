@@ -560,7 +560,7 @@ def main(arguments: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m synwave_tools.receiver",
                                      description="Receive a programme of an ETI(NI) or EDI stream (no radio).")
     parser.add_argument("input", nargs="?", help="ETI(NI) or EDI file, or - for standard input")
-    parser.add_argument("--listen", metavar="ADDRESS:PORT", help="take EDI over UDP instead")
+    parser.add_argument("--listen", metavar="ADDRESS:PORT", help="take EDI over UDP instead; without ADDRESS, 127.0.0.1 (0.0.0.0: every interface)")
     parser.add_argument("--datagrams", type=int, default=1_000_000, help="datagrams to take with --listen")
     parser.add_argument("--timeout", type=float, default=5.0, help="seconds of silence that end --listen")
     parser.add_argument("--list", action="store_true", help="show the services and stop")

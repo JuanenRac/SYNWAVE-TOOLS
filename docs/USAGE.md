@@ -103,7 +103,8 @@ python -m synwave_tools.convert stream.eti zmq-listen://127.0.0.1:9100          
 Input and output are a file, `-`, `udp://HOST:PORT`, `tcp://HOST:PORT`, `tcp-listen://[HOST]:PORT`, as output only `ws-listen://[HOST]:PORT`
 (each AF packet or frame as one binary WebSocket message; a browser page of another host is refused), as input only `zmq://HOST:PORT` (a ZeroMQ
 subscriber) and as output only `zmq-listen://[HOST]:PORT` (a ZeroMQ publisher). Without a host it is `127.0.0.1`: to serve other computers name the
-address. The kind of input is taken from its first bytes (`--from eti|edi|na|ts` names it); the output is `--to`:
+address; every interface is `0.0.0.0`, only when it is written. The same holds for `--listen` of the EDI analyzer, the
+inspector and the receiver (`--listen :12000` is local). The kind of input is taken from its first bytes (`--from eti|edi|na|ts` names it); the output is `--to`:
 
 | `--to` | What is written |
 |---|---|
