@@ -7,7 +7,7 @@
 import unittest
 from unittest import mock
 
-from synwave_tools import edi, fic, frames, reed_solomon
+from synwave_tools import edi, frames, reed_solomon
 from synwave_tools.crc import crc16
 
 
