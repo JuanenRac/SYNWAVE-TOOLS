@@ -17,6 +17,6 @@ The workflow `MUX output` also reads the output of `synwave-muxd` of SYNWAVE-MUX
 
 The workflow `Chain` builds `synwave-encoderd` of SYNWAVE-ENCODER and `synwave-muxd`, feeds the first into the second and compares, byte by byte,
 the sub-channel read back from the ETI and EDI files with what the encoder wrote, then the label, the tags and the picture read by the DAB+ reader
-with what was given to the encoder (`tools/chain_check.py`). The audio is silence: there is no audio codec, so no sound is compared.
+with what was given to the encoder (`tools/chain_check.py`). The audio is silence: there is no audio codec, so no sound is compared. It also puts test access units in DAB+ super frames and test Layer II frames (made by `synwave-dabframes`) through the multiplexer, compares both sub-channels byte by byte, and checks that five wrong bytes in every Reed-Solomon word are corrected and six are reported.
 
 No tool talks to hardware.
