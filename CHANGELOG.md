@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+## [0.0.2] - DAB audio decoder and safer analyzers
+
 - README (eight languages): the audio reader (DAB to WAV, DAB+ access units, EDI input), and the number of automated tests of the CI.
 - Analyzers: a PFT packet with a number or size of Reed-Solomon chunks that no sender produces is given up at once, and a damaged EDI file is read in one pass; before, one crafted datagram or file could keep the analyzer busy for minutes.
 - Analyzers: control characters in the labels of a stream are shown as blanks in the text report.
