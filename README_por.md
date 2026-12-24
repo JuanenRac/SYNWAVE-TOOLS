@@ -45,7 +45,7 @@ GPL-3.0-or-later - see LICENSE
 | Tecnologia | Python 3.11+ |
 | Destino | Computador de desenvolvimento |
 | Licença | GPL-3.0-or-later |
-| Testes | 64 (`unittest`) |
+| Testes | 79 (`unittest`) |
 
 ## 📡 O que é
 
@@ -63,7 +63,7 @@ Nenhum componente do produto depende delas em execução.
 
 ## 🔧 O que existe hoje
 
-Um comando que lê o manifesto de cada cópia SYNWAVE ao lado e indica versões e problemas, com testes. Tem ainda uma calculadora do plano de frequências e um verificador de registos face ao esquema do SYNWAVE-CORE. Dois analisadores leem fluxos DAB ETI(NI) e EDI; não partilham nada com o código que produz os fluxos, pelo que o podem verificar. Um leitor de áudio retira um subcanal de ETI ou EDI: o som DAB para WAV, as supertramas de áudio e as unidades de acesso DAB+ (o som AAC apenas através de um descodificador fornecido por si), a etiqueta dinâmica e o diaporama.
+Um comando que lê o manifesto de cada cópia SYNWAVE ao lado e indica versões e problemas, com testes. Tem ainda uma calculadora do plano de frequências e um verificador de registos face ao esquema do SYNWAVE-CORE. Dois analisadores leem fluxos DAB ETI(NI) e EDI; não partilham nada com o código que produz os fluxos, pelo que o podem verificar. Um leitor de áudio retira um subcanal de ETI ou EDI: o som DAB para WAV, as supertramas de áudio e as unidades de acesso DAB+ (o som AAC apenas através de um descodificador fornecido por si), a etiqueta dinâmica e o diaporama. Um recetor por software (sem rádio) lista os serviços de um fluxo ETI ou EDI e envia um deles para WAV ou para a saída padrão (o AAC do DAB+ através da libfaad2 do sistema), com a etiqueta, o diaporama e um medidor de nível.
 
 ## 📸 Capturas de ecrã
 

@@ -45,7 +45,7 @@ GPL-3.0-or-later - see LICENSE
 | Technik | Python 3.11+ |
 | Ziel | Entwicklerrechner |
 | Lizenz | GPL-3.0-or-later |
-| Tests | 64 (`unittest`) |
+| Tests | 79 (`unittest`) |
 
 ## 📡 Worum es geht
 
@@ -63,7 +63,7 @@ Keine Produktkomponente hängt zur Laufzeit von ihnen ab.
 
 ## 🔧 Was heute vorhanden ist
 
-Ein Befehl, der das Manifest jedes benachbarten SYNWAVE-Checkouts liest und Versionen und Probleme meldet, mit Tests. Dazu kommen ein Frequenzplanrechner und ein Prüfer für Protokolleinträge gegen das Schema von SYNWAVE-CORE. Zwei Analysatoren lesen DAB-Ströme in ETI(NI) und EDI; sie teilen nichts mit dem Code, der die Ströme erzeugt, und können ihn daher prüfen. Ein Audioleser entnimmt einen Unterkanal aus ETI oder EDI: DAB-Ton als WAV, die DAB+-Audio-Superframes und Access Units (AAC-Ton nur über einen Decoder, den Sie bereitstellen), Dynamic Label und Slideshow.
+Ein Befehl, der das Manifest jedes benachbarten SYNWAVE-Checkouts liest und Versionen und Probleme meldet, mit Tests. Dazu kommen ein Frequenzplanrechner und ein Prüfer für Protokolleinträge gegen das Schema von SYNWAVE-CORE. Zwei Analysatoren lesen DAB-Ströme in ETI(NI) und EDI; sie teilen nichts mit dem Code, der die Ströme erzeugt, und können ihn daher prüfen. Ein Audioleser entnimmt einen Unterkanal aus ETI oder EDI: DAB-Ton als WAV, die DAB+-Audio-Superframes und Access Units (AAC-Ton nur über einen Decoder, den Sie bereitstellen), Dynamic Label und Slideshow. Ein Software-Empfänger (ohne Funk) listet die Dienste eines ETI- oder EDI-Stroms und gibt einen davon als WAV oder auf die Standardausgabe aus (AAC von DAB+ über die libfaad2 des Systems), mit Label, Slideshow und Pegelanzeige.
 
 ## 📸 Bildschirmfotos
 
