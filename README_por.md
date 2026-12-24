@@ -32,7 +32,7 @@ GPL-3.0-or-later - see LICENSE
 
 ---
 
-**Estado real:** Este repositório é um esqueleto. Não há nada implementado além do indicado abaixo e nada foi executado em hardware real SYNWAVE.
+**Estado real:** Este repositório está numa fase inicial. Só está implementado o indicado abaixo e nada foi executado em hardware real SYNWAVE.
 
 ---
 
@@ -41,7 +41,7 @@ GPL-3.0-or-later - see LICENSE
 | | |
 |---|---|
 | Versão | `0.0.1` |
-| Maturidade | Esqueleto |
+| Maturidade | Fase inicial |
 | Tecnologia | Python 3.11+ |
 | Destino | Computador de desenvolvimento |
 | Licença | GPL-3.0-or-later |
@@ -79,7 +79,7 @@ Saída real dos comandos apresentados, desenhada como imagem por `tools/screensh
 
 | Item | Estado |
 |---|---|
-| Esqueleto, testes e CI | 🟡 |
+| Estrutura, testes e CI | 🟡 |
 | Funcionalidades | 🟡 |
 | Validação em hardware real | 🔴 |
 
