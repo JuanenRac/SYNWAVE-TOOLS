@@ -139,6 +139,17 @@ class Superframe(unittest.TestCase):
         self.assertEqual([label["text"] for label in reader.labels], ["Short"])
         self.assertEqual((reader.cleared, reader.errors), (1, {"mot-without-length": 1}))
 
+    def test_a_field_without_contents_indicators_is_as_long_as_the_one_before(self):
+        # As ODR-PadEnc writes a long picture: one field with its indicators, then fields that are all data.
+        reader = PadDecoder()
+        for group in plus.mot_groups("a.png", PICTURE, segment=200):
+            reader.feed(plus.sub_field(1, plus.with_crc(len(group).to_bytes(2, "big")), 4))
+            reader.feed(plus.sub_field(12, group[:16]))
+            for at in range(16, len(group), 18):  # 16 of data, one indicator and the end marker
+                reader.feed(plus.field(group[at:at + 18].ljust(18, b"\x00"), contents=False))
+        self.assertEqual(reader.errors, {})
+        self.assertEqual([slide["data"] for slide in reader.slides], [PICTURE])
+
     def test_command_line_from_eti_and_edi(self):
         data = plus.stream(programme(), superframes=20)
         frames = [data[at:at + 192] for at in range(0, len(data), 192)]

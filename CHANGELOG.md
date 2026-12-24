@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- DAB audio reader: an X-PAD field without contents indicators is read at the full length of the field before it, so a slide sent that way (ODR-PadEnc does) is received; before, its data was cut and the picture never arrived.
+
 ## [0.0.2] - DAB audio decoder and safer analyzers
 
 - README (eight languages): the audio reader (DAB to WAV, DAB+ access units, EDI input), and the number of automated tests of the CI.
