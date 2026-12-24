@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- Software receiver and audio reader: DAB (layer II) sound is decoded several times faster when the system has NumPy (`python3-numpy`), with the
+  same samples; without NumPy they work as before. Workflow `Receiver` measures it on arm64.
 - Software receiver (`python -m synwave_tools.receiver`) for ETI(NI) and EDI streams, no radio: list of services, choice by name, identifier or
   sub-channel, DAB (layer II) and DAB+ sound to WAV, raw samples or standard output, the audio as received (`--untouched`), dynamic label,
   slideshow and a level meter; input from a file, standard input or EDI over UDP, read as it arrives. The AAC sound of DAB+ is decoded by

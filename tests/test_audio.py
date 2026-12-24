@@ -17,6 +17,7 @@ import unittest
 import wave
 from contextlib import redirect_stdout
 from pathlib import Path
+from unittest import mock
 
 import dabplus_samples
 import mp2_samples
@@ -113,6 +114,22 @@ class LayerTwo(unittest.TestCase):
             self.assertEqual([label["text"] for label in report["pad"]["labels"]], ["Simulated label"])
             self.assertEqual([slide["data"] for slide in result.pads.slides], [image])
             self.assertEqual(report["warnings"], 0, report["issues"])
+
+
+@unittest.skipUnless(mp2.np is not None, "NumPy is not installed")
+class ArrayFilter(unittest.TestCase):
+    def test_the_same_samples_as_plain_python(self) -> None:
+        random.seed(11)
+        for rate, bitrate, mode in ((48000, 128, 0), (48000, 192, 1), (48000, 48, 3), (24000, 64, 3)):
+            sound = [[random.uniform(-1, 1) for _ in range(1152 * 6)] for _ in range(1 if mode == 3 else 2)]
+            stream = bytearray(mp2_samples.encode(sound, rate, bitrate, mode))
+            stream[3 * rate // 48000 * bitrate + 7] ^= 0xFF  # one damaged frame: silence, and the filter goes on
+            fast = mp2.decode(bytes(stream), bitrate)
+            with mock.patch.object(mp2, "np", None):
+                plain = mp2.decode(bytes(stream), bitrate)
+            self.assertGreater(len(fast.pcm), 1152 * 4)
+            self.assertEqual(bytes(fast.pcm), bytes(plain.pcm), (rate, bitrate, mode))
+            self.assertEqual((fast.counts, fast.problems), (plain.counts, plain.problems))
 
 
 class CommandLine(unittest.TestCase):
