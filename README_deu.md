@@ -45,7 +45,7 @@ GPL-3.0-or-later - see LICENSE
 | Technik | Python 3.11+ |
 | Ziel | Entwicklerrechner |
 | Lizenz | GPL-3.0-or-later |
-| Tests | 29 (`unittest`) |
+| Tests | 54 (`unittest`) |
 
 ## 📡 Worum es geht
 
@@ -63,7 +63,7 @@ Keine Produktkomponente hängt zur Laufzeit von ihnen ab.
 
 ## 🔧 Was heute vorhanden ist
 
-Ein Befehl, der das Manifest jedes benachbarten SYNWAVE-Checkouts liest und Versionen und Probleme meldet, mit Tests. Dazu kommen ein Frequenzplanrechner und ein Prüfer für Protokolleinträge gegen das Schema von SYNWAVE-CORE.
+Ein Befehl, der das Manifest jedes benachbarten SYNWAVE-Checkouts liest und Versionen und Probleme meldet, mit Tests. Dazu kommen ein Frequenzplanrechner und ein Prüfer für Protokolleinträge gegen das Schema von SYNWAVE-CORE. Zwei Analysatoren lesen DAB-Ströme in ETI(NI) und EDI; sie teilen nichts mit dem Code, der die Ströme erzeugt, und können ihn daher prüfen. Ein Leser für DAB+-Unterkanäle prüft die Audio-Superframes und entnimmt Dynamic Label und Slideshow; Audio wird nicht dekodiert.
 
 ## 📸 Bildschirmfotos
 
