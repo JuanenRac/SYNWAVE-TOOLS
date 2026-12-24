@@ -57,6 +57,7 @@ class PadDecoder:
         """Fields were lost: whatever was half received is dropped."""
         self._buffers: dict[int, bytearray] = {}  # application (start type) -> data group being received
         self._last: tuple[int, int] | None = None  # (application type, length) of the last sub-field
+        self._field = 0  # bytes of the last variable size X-PAD field, contents indicators included
         self._mot_length: int | None = None
         self._segments: dict[int, bytes] = {}
         self._segment_end: int | None = None
@@ -89,7 +90,8 @@ class PadDecoder:
             if with_list:
                 self._variable(xpad)
             else:
-                self._continue(xpad[:self._last[1]] if self._last else b"")
+                # Without contents indicators the whole field, as long as the one before, continues the last data group.
+                self._continue(xpad[:self._field] if self._last else b"")
         else:
             self._error("xpad-indicator")
 
@@ -107,6 +109,7 @@ class PadDecoder:
                 return
             self._sub_field(application, xpad[at:at + size])
             at += size
+        self._field = at
 
     def _continue(self, data: bytes) -> None:
         if self._last and data:
