@@ -126,7 +126,7 @@ def main() -> int:
     expect("ETI to EDI", done.returncode == 0)
     sounds = []
     for kind, name in (("eti", "ref.eti"), ("edi", "our.edi")):
-        run = subprocess.run(["dablin", "-f", kind, "-r", "5", "-p", name], cwd=folder, capture_output=True,
+        run = subprocess.run(["dablin", "-f", kind, "-s", "0x4002", "-p", name], cwd=folder, capture_output=True,
                              timeout=120)
         sounds.append(run.stdout)
         if not run.stdout:
