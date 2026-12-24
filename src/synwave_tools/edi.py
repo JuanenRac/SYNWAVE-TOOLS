@@ -302,7 +302,7 @@ def listen(analyzer: Analyzer, address: str, datagrams: int, timeout: float, rea
 def main(arguments: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m synwave_tools.edi", description="Analyse an EDI stream.")
     parser.add_argument("stream", nargs="?", help="file of AF packets and PFT fragments")
-    parser.add_argument("--listen", metavar="ADDRESS:PORT", help="take UDP datagrams instead of a file")
+    parser.add_argument("--listen", metavar="ADDRESS:PORT", help="take UDP datagrams instead of a file; without ADDRESS, 127.0.0.1 (0.0.0.0: every interface)")
     parser.add_argument("--datagrams", type=int, default=500, help="datagrams to take with --listen")
     parser.add_argument("--timeout", type=float, default=5.0, help="seconds of silence that end --listen")
     parser.add_argument("--json", action="store_true", help="machine readable report")

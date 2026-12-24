@@ -4,8 +4,8 @@
 # GPL-3.0-or-later - see LICENSE
 # =============================================================================
 """Where streams come from and go to: files, standard input and output, UDP (also multicast), TCP as client or server,
-a WebSocket server and ZeroMQ. Nothing is opened unless it is asked for, and a server without a host listens on
-127.0.0.1 only.
+a WebSocket server and ZeroMQ. Nothing is opened unless it is asked for, and a receiver or a server without a host
+listens on 127.0.0.1 only; every interface (0.0.0.0) only when it is written.
 
     FILE | - | udp://HOST:PORT | tcp://HOST:PORT | tcp-listen://[HOST]:PORT | ws-listen://[HOST]:PORT (output only)
     zmq://HOST:PORT (input, subscribes) | zmq-listen://[HOST]:PORT (output, publishes)
@@ -27,6 +27,7 @@ import time
 from synwave_tools import zmtp
 
 SCHEMES = ("udp", "tcp", "tcp-listen", "ws-listen", "zmq", "zmq-listen")
+LOCAL = "127.0.0.1"    # where a receiver or a server listens when no address is given
 DATAGRAM = 65536
 BACKLOG = 500          # packets a client of a server may be behind before it is dropped
 MAX_CLIENTS = 32
@@ -45,7 +46,7 @@ def address(spec: str) -> tuple[str | None, str, int]:
         raise ValueError(f"not an endpoint: {spec}")
     host = host.strip("[]")
     if not host:
-        host = "127.0.0.1"
+        host = LOCAL
     return scheme, host, int(port)
 
 
@@ -58,6 +59,11 @@ def _multicast(host: str) -> bool:
 
 def _join(sock: socket.socket, group: str, port: int) -> None:
     """Binds a socket to one multicast group, not to every address of this computer, and joins it."""
+    # The address bound is the one rebuilt from the four bytes of a group, never a text that could be empty.
+    packed = socket.inet_aton(group)
+    if not ipaddress.IPv4Address(packed).is_multicast:
+        raise ValueError(f"not a multicast group: {group!r}")
+    group = socket.inet_ntoa(packed)
     sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
     interface = bytes(4)  # of the membership: the one the system chooses
     if sys.platform == "win32":
@@ -149,7 +155,7 @@ def open_source(spec: str, timeout: float = 10.0, ready=None, password: bytes | 
             if _multicast(host):
                 _join(sock, host, port)
             else:
-                sock.bind((socket.gethostbyname(host), port))  # 127.0.0.1 unless the endpoint names another
+                sock.bind((socket.gethostbyname(host or LOCAL), port))  # local unless the endpoint names another
         except OSError:
             sock.close()
             raise
@@ -163,7 +169,7 @@ def open_source(spec: str, timeout: float = 10.0, ready=None, password: bytes | 
             sock.sendall(b"AUTH " + password + b"\n")
         return Source(lambda: sock.recv(65536), sock.close)
     if scheme == "tcp-listen":
-        with socket.create_server((host, port)) as server:
+        with socket.create_server((host or LOCAL, port)) as server:
             server.settimeout(wait)
             if ready is not None:
                 ready(server.getsockname()[1])
@@ -276,7 +282,7 @@ class ServerSink:
         self.websocket, self.zeromq, self.password = websocket, zeromq, password
         self.waiting_room = threading.BoundedSemaphore(MAX_CLIENTS)
         self.refused = 0
-        self.server = socket.create_server((host, port))
+        self.server = socket.create_server((host or LOCAL, port))
         self.port = self.server.getsockname()[1]
         self.clients: list[tuple[queue.Queue, socket.socket, threading.Thread]] = []
         self.lock = threading.Lock()

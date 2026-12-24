@@ -460,7 +460,7 @@ def main(arguments: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m synwave_tools.inspector",
                                      description="Inspect a DAB ETI(NI) or EDI stream.")
     parser.add_argument("stream", nargs="?", help="file of the stream, or - for standard input")
-    parser.add_argument("--listen", metavar="ADDRESS:PORT", help="take EDI over UDP instead of a file")
+    parser.add_argument("--listen", metavar="ADDRESS:PORT", help="take EDI over UDP instead of a file; without ADDRESS, 127.0.0.1 (0.0.0.0: every interface)")
     parser.add_argument("--connect", metavar="ADDRESS:PORT", help="take EDI from a TCP server instead of a file")
     parser.add_argument("--datagrams", type=int, default=500, help="datagrams to take with --listen")
     parser.add_argument("--bytes", type=int, default=1_000_000, help="bytes to take with --connect")
