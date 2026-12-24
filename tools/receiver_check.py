@@ -167,6 +167,7 @@ def main(arguments: list[str]) -> int:
         theirs_run = subprocess.run(["dablin", "-f", "eti", "-s", f"0x{sid}", "-p", str(folder / "out.eti")],
                                     capture_output=True, timeout=300)
         dablin_time = time.monotonic() - started
+        (folder / f"dablin-{sid}.f32").write_bytes(theirs_run.stdout)
         out = folder / f"out-{sid}"
         done, took = receive(folder, ["out.eti", "--service", sid, "--wav", f"{sid}.wav", "--out", str(out), "--meter",
                                       "2", "--json"])

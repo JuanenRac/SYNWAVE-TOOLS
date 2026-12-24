@@ -55,4 +55,11 @@ jobs:
       - name: Receive with both and compare
         run: |
           dablin -h 2>&1 || true
-          /usr/bin/python3 tools/receiver_check.py "$RUNNER_TEMP/ENCODER-build/synwave-encoderd" "$RUNNER_TEMP/MUX-build/synwave-muxd" "$RUNNER_TEMP/odr/odr-audioenc"
+          /usr/bin/python3 tools/receiver_check.py "$RUNNER_TEMP/ENCODER-build/synwave-encoderd" "$RUNNER_TEMP/MUX-build/synwave-muxd" "$RUNNER_TEMP/odr/odr-audioenc" "$RUNNER_TEMP/work"
+      - name: Keep the sounds of a failed comparison
+        if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: sounds
+          path: ${{ runner.temp }}/work
+          retention-days: 1
