@@ -1,0 +1,80 @@
+# =============================================================================
+# SYNWAVE - G.704, transport streams and ZeroMQ against other programs
+# Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+# GPL-3.0-or-later - see LICENSE
+# =============================================================================
+
+# odr-dabmux of the distribution makes one ensemble; eti-tools (MPL-2.0, with the Reed-Solomon library ka9q-fec) and
+# odr-dabmod (with its ZeroMQ input, which the package of the distribution lacks and later series dropped) read what synwave_tools.convert writes,
+# and odr-dabmux and na2ts write what it reads. eti-tools, ka9q-fec and odr-dabmod are built on the runner from fixed
+# commits of their own repositories: nothing of them is part of this one. Simulated data, no radio.
+
+name: Formats
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: formats-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+jobs:
+  compare:
+    name: G.704, transport streams and ZeroMQ
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      FEC_COMMIT: 8b843ea04acc26d159ef052da812290877ba8479
+      ETI_TOOLS_COMMIT: a5aafd292478f7eb8a54185b55057b442fb54556
+      DABMOD_COMMIT: 451a7fa16bb119d941cea29d76229a971f4e3cdc # v2.6.0, the last series with the ZeroMQ input
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.11"
+      - name: Install the test programs
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends odr-dabmux twolame ffmpeg cmake g++ make automake libtool libfftw3-dev libzmq3-dev
+      - name: Build the other programs
+        run: |
+          fec="$RUNNER_TEMP/ka9q-fec"
+          git clone --quiet https://github.com/Opendigitalradio/ka9q-fec.git "$fec"
+          git -C "$fec" checkout --quiet "$FEC_COMMIT"
+          cmake -S "$fec" -B "$fec/build" -DCMAKE_POLICY_VERSION_MINIMUM=3.5 > /dev/null
+          make -C "$fec/build" > /dev/null
+          sudo make -C "$fec/build" install > /dev/null
+          sudo ldconfig
+          tools="$RUNNER_TEMP/eti-tools"
+          git clone --quiet https://github.com/piratfm/eti-tools.git "$tools"
+          git -C "$tools" checkout --quiet "$ETI_TOOLS_COMMIT"
+          sed -i 's/^#\(CFLAGS+= -DHAVE_FEC\)/\1/; s/^#\(LDFLAGS+= -lfec\)/\1/' "$tools/Makefile"
+          make -C "$tools" na2ni na2ts ts2na fedi2eti
+          mod="$RUNNER_TEMP/dabmod"
+          git clone --quiet https://github.com/Opendigitalradio/ODR-DabMod.git "$mod"
+          git -C "$mod" checkout --quiet "$DABMOD_COMMIT"
+          (cd "$mod" && ./bootstrap.sh > /dev/null && ./configure --disable-output-uhd > /dev/null && make -j"$(nproc)" > /dev/null)
+          sudo make -C "$mod" install > /dev/null
+      - name: Make the sources and compare
+        run: |
+          work="$RUNNER_TEMP/formats"
+          mkdir -p "$work"
+          cd "$work"
+          head -c 3000000 /dev/zero > zero.dabp
+          head -c 1000000 /dev/zero > zero.packet
+          ffmpeg -loglevel error -f lavfi -i sine=frequency=1000:sample_rate=48000 -t 10 -ac 2 tone.wav
+          twolame --protect --mode s --bitrate 128 tone.wav tone.mp2
+          status=0
+          python "$GITHUB_WORKSPACE/tools/formats_check.py" "$work" "$RUNNER_TEMP/eti-tools" || status=1
+          cat summary.md >> "$GITHUB_STEP_SUMMARY" || true
+          exit $status

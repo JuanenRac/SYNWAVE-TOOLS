@@ -92,13 +92,43 @@ python -m synwave_tools.convert record.eti udp://192.168.1.20:12000 --to edi-pft
 python -m synwave_tools.convert tcp://192.168.1.10:9200 cut.edi --skip 100 --frames 500
 python -m synwave_tools.convert udp://239.1.2.3:12000 tcp-listen://0.0.0.0:9200    # UDP multicast to TCP clients
 python -m synwave_tools.convert stream.edi - --to eti | some-program               # standard output
+python -m synwave_tools.convert line.na record.eti                                 # ETI(NA, G.704) to ETI(NI)
+python -m synwave_tools.convert stream.eti line.na --to eti-na-5376                # and back
+python -m synwave_tools.convert feed.ts record.eti                                 # out of a transport stream
+python -m synwave_tools.convert stream.eti udp://239.1.2.3:5004 --to ts-edi        # EDI over MPE in a transport stream
+python -m synwave_tools.convert zmq://192.168.1.10:9100 record.eti --seconds 60    # from a ZeroMQ multiplexer
+python -m synwave_tools.convert stream.eti zmq-listen://127.0.0.1:9100             # to a ZeroMQ modulator
 ```
 
-Input and output are a file, `-`, `udp://HOST:PORT`, `tcp://HOST:PORT`, `tcp-listen://[HOST]:PORT` or, as output only, `ws-listen://[HOST]:PORT`
-(each AF packet or frame as one binary WebSocket message; a browser page of another host is refused). Without a host it is `127.0.0.1`: to serve
-other computers name the address, and remember that these servers have no password. The kind of input is taken from its first bytes; the output is
-`--to eti` (raw, 6144 bytes per frame), `eti-streamed`, `eti-framed` (a file only), `edi` (AF packets) or `edi-pft` (PFT fragments; `--fec N` of
-them may be lost, `--fragment` their size).
+Input and output are a file, `-`, `udp://HOST:PORT`, `tcp://HOST:PORT`, `tcp-listen://[HOST]:PORT`, as output only `ws-listen://[HOST]:PORT`
+(each AF packet or frame as one binary WebSocket message; a browser page of another host is refused), as input only `zmq://HOST:PORT` (a ZeroMQ
+subscriber) and as output only `zmq-listen://[HOST]:PORT` (a ZeroMQ publisher). Without a host it is `127.0.0.1`: to serve other computers name the
+address. The kind of input is taken from its first bytes (`--from eti|edi|na|ts` names it); the output is `--to`:
+
+| `--to` | What is written |
+|---|---|
+| `eti` | ETI(NI), 6144 bytes per frame |
+| `eti-streamed`, `eti-framed` | ETI(NI) with the length before each frame (`eti-framed`: a file only) |
+| `eti-na`, `eti-na-5376` | ETI(NA, G.704) multiframes, the 5592 or the 5376 byte variant |
+| `edi`, `edi-pft` | AF packets, or PFT fragments (`--fec N` of them may be lost, `--fragment` their size) |
+| `ts-na` | ETI(NA) 5592 in the packets of one PID (`--pid`, default 1062; `--offset` stuffing bytes per packet, default 12) |
+| `ts-edi` | EDI (PFT) over UDP in MPE sections (`--pid`, default 1000; `--address IP:PORT`, default 239.0.0.1:12000) |
+
+A ZeroMQ output is in the message format of the multiplexers and modulators that use ZeroMQ for ETI, four frames in each message; `--to` does not
+apply to it.
+
+**Passwords.** The TCP and WebSocket servers give the stream to anybody who reaches them unless `--password-file FILE` is given (off by default; the
+password is the first line of the file). A TCP client then sends the line `AUTH password` before it receives anything (the converter itself with
+`--input-password-file FILE`); a WebSocket client sends HTTP Basic authentication, with any user name. It is not encryption: password and stream go
+as they are, so use it inside a network you trust. The ZeroMQ publisher has no password.
+
+The workflow `Formats` checks ETI(NA), the transport streams and ZeroMQ against [eti-tools](https://github.com/piratfm/eti-tools), odr-dabmux and
+odr-dabmod, run as programs on the runner; nothing of them is part of this repository.
+
+**ETI(NA) and transport streams.** An ETI(NA) line is found wherever it starts, also shifted by some bits or inverted, and its Reed-Solomon code
+corrects wrong bytes; a frame of more than 5376 bytes of data does not fit in that variant. In a transport stream the first PID with ETI(NA) or with
+EDI over MPE is taken (`--pid`, `--address` choose). IP datagrams cut into fragments are not put together. Nothing is received from a tuner: the
+transport stream comes from a file or from the network.
 
 | Option | Effect |
 |---|---|
@@ -112,8 +142,8 @@ them may be lost, `--fragment` their size).
 
 EDI that goes to EDI keeps every TAG item as it came. ETI carries only the fraction of a second of a time stamp: written as EDI without `--time-now`
 the seconds count from 0, which is not the time of day. Frames that cannot be read are reported and left out. Exit code 0 without errors in the
-input, 1 with them or when no frame was written, 2 when it cannot be done. ETI in its G.704 (NA) form, EDI or ETI over MPEG-TS and ZeroMQ are not
-read or written.
+input, 1 with them or when no frame was written, 2 when it cannot be done. The signalling channel of the ETI(NA) layer is not read, and the
+1 544 kbit/s form of ETI(NA) is not handled.
 
 ## Finding EDI servers
 

@@ -4,6 +4,23 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- Workflow `Formats`: eti-tools reads the ETI(NA), the transport streams and the MPE the converter writes (also with bytes lost, which its
+  error correction restores) and writes a transport stream it reads; odr-dabmux publishes to it over ZeroMQ and odr-dabmod (built on the
+  runner with its ZeroMQ input) subscribes to it
+  (simulated data).
+- Workflow `Convert` no longer fails by chance: the last EDI packet odr-dabmux may leave half sent is not counted, the two programs that do not
+  give the same bytes every time (odr-dabmod) is compared with a tolerance, the sound asked of dablin is no longer longer than what it gives
+  for some ensembles, and the converter says which port it listens on
+  so that nothing is sent before it does.
+- Stream converter: ETI(NA, G.704), both variants (5592 and 5376), is read and written; a line is found wherever it starts, also shifted by bits or
+  inverted, and its Reed-Solomon code corrects wrong bytes.
+- Stream converter: MPEG transport streams are read and written, with ETI(NA) in the packets of a PID or EDI over UDP in MPE sections.
+- Stream converter: ZeroMQ is read and written (subscriber and publisher, without a library), in the message format of multiplexers and
+  modulators that use it for ETI.
+- The TCP and WebSocket servers of the converter can ask for a password (`--password-file`); it is off unless a file is given, and it is not
+  encryption.
+- A multicast input binds to its group only (on Windows to the interface that leads to it) instead of to every address of the computer.
+
 ## [0.0.3] - ETI and EDI receive, convert, record and replay
 
 - Stream converter (`python -m synwave_tools.convert`): receives, converts, cuts, records and replays multiplex streams. ETI(NI) raw, streamed
