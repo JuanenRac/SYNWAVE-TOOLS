@@ -4,6 +4,12 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- Audio reader (`python -m synwave_tools.decoder`, before the DAB+ reader): DAB programmes (MPEG layer II, 48 and 24 kHz) are decoded to
+  `audio.wav` by a decoder of this repository, with the frame CRC and the label and slideshow of their PAD; EDI streams are read as well as
+  ETI ones. DAB+ access units are also written as `audio.loas`, and `--aac-command` gives them to an AAC decoder that you provide; no AAC
+  decoding is part of the repository.
+- Workflow `Chain`: the sound of DAB and DAB+ sub-channels taken from ETI and EDI is checked against `twolame` and `ffmpeg`, installed only on
+  the runner (simulated signals).
 - Workflow `Chain`: the DAB+ super frames that `synwave-dabframes` makes with the label of a metadata file and the slideshow of a
   folder are read back with the DAB+ reader (simulated data).
 - README (eight languages): the stream analyzers and the DAB+ reader under what is here today and the number of automated tests.

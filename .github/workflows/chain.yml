@@ -6,6 +6,7 @@
 
 # Builds synwave-encoderd and synwave-muxd from the public repositories, puts the output of the first into the second and
 # reads the ETI and EDI files back. Simulated data (silent audio with programme associated data, test access units and test Layer II frames), no radio.
+# The sound of both kinds is then compared using twolame and ffmpeg, installed only on the runner (tools/audio_check.py).
 
 name: Chain
 
@@ -61,3 +62,18 @@ jobs:
           "$frames" test-units --bitrate 64 --superframes 50 --room 22 --out "$work/room.bin"
           "$frames" pack --bitrate 64 --in "$work/room.bin" --metadata "$work/now.txt" --slides "$work/slides" --out "$work/pad_units.dabp"
           python tools/chain_check.py verify "$work"
+      - name: Install the programs the sound is compared with
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends ffmpeg twolame
+      - name: Sound of DAB and DAB+ from ETI and EDI
+        run: |
+          work="$RUNNER_TEMP/chain"
+          python tools/audio_check.py prepare "$work"
+          twolame --protect --reserve 400 --bitrate 48 --mode m "$work/dab48.wav" "$work/dab48.mp2"
+          twolame --protect --bitrate 192 --mode s "$work/stereo.wav" "$work/stereo.mp2"
+          twolame --protect --bitrate 128 --mode j "$work/joint.wav" "$work/joint.mp2"
+          twolame --protect --bitrate 64 --mode m "$work/half.wav" "$work/half.mp2"
+          python tools/audio_check.py pad "$work"
+          "$RUNNER_TEMP/MUX-build/synwave-muxd" --config "$work/audio.conf"
+          python tools/audio_check.py verify "$work"
