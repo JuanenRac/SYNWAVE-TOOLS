@@ -23,6 +23,28 @@ concurrency:
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
+  speed:
+    name: Layer II speed on arm64
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 15
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Install NumPy of the system
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends python3-numpy
+      - name: The same samples with and without NumPy
+        run: PYTHONPATH=src:tests /usr/bin/python3 -m unittest -v test_audio test_receiver
+      - name: Measure, against the decoder written in plain Python only
+        run: |
+          # the last version whose synthesis filter was plain Python only
+          git show 95b0cc59cf4340ee094bfca7f0f005eeb1af9eaa:src/synwave_tools/mp2.py > "$RUNNER_TEMP/before_mp2.py"
+          /usr/bin/python3 tools/receiver_speed.py --before "$RUNNER_TEMP/before_mp2.py"
+
   compare:
     name: Same sound as an independent receiver
     runs-on: ubuntu-24.04

@@ -129,7 +129,8 @@ of the slideshow and `report.json`, and `--meter SECONDS` shows peak and RMS lev
 
 DAB (layer II) is decoded by this repository. **The AAC sound of DAB+ needs libfaad2** (`apt install libfaad2`, GPL-2.0-or-later; `SYNWAVE_FAAD`
 names another file of it). Without it the services, labels and pictures are still read, and asking for sound is an error. AAC may need a patent
-licence where you use it. The layer II decoder is plain Python: a little faster than real time on a PC, maybe not on a small computer.
+licence where you use it. The layer II decoder uses NumPy when the system has it (`apt install python3-numpy`): without it the samples are the
+same, but plain Python is several times slower and may not keep up with real time on a small computer.
 
 It is not a radio receiver: nothing here reads a tuner or IQ samples. It has no window, does not set a volume and does not play by itself. Secondary
 data services, programme types and announcements are not shown.

@@ -4,7 +4,8 @@
 # GPL-3.0-or-later - see LICENSE
 # =============================================================================
 """MPEG audio Layer II as DAB uses it (ETSI EN 300 401 clause 7), decoded to PCM: 48 kHz (ISO/IEC 11172-3) and 24 kHz
-(ISO/IEC 13818-3). Written for checking the streams of SYNWAVE; plain Python, not made for speed.
+(ISO/IEC 13818-3). Written for checking the streams of SYNWAVE. The synthesis filter runs with NumPy when the system has
+it, several times faster, and in plain Python when it does not; both give the same samples.
 """
 from __future__ import annotations
 
@@ -14,6 +15,11 @@ from dataclasses import dataclass
 from operator import mul
 
 from synwave_tools.pad import PadDecoder
+
+try:
+    import numpy as np
+except ImportError:  # plain Python, much slower
+    np = None
 
 RATES_48K = (32, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320, 384)  # kbit/s of the header index 1 to 14
 RATES_24K = (8, 16, 24, 32, 40, 48, 56, 64, 80, 96, 112, 128, 144, 160)
@@ -89,6 +95,40 @@ class Synthesis:
         weighted = list(map(mul, u, WINDOW))
         return [sum(weighted[j::32]) for j in range(32)]
 
+    def frame(self, blocks: list[list[float]]) -> list[float]:
+        """The 1152 PCM samples of the 36 sets of subband samples of one frame."""
+        return [value for block in blocks for value in self.run(block)]
+
+
+if np is not None:
+    _ARRAY_MATRIX = np.array(_MATRIX).T  # 32 subbands by 64 values
+    _ARRAY_WINDOW = np.array(WINDOW).reshape(16, 32)
+    # Term g of the window takes the values made g blocks before, the first half of them when g is even.
+    _AGE = np.arange(16)
+    # Where the 36 blocks by 16 terms by 32 samples are in the 15 old and 36 new rows of 64 values.
+    _WHERE = (15 + np.arange(36)[:, None] - _AGE)[:, :, None] * 64 + (32 * (_AGE % 2))[:, None] + np.arange(32)
+
+
+class ArraySynthesis:
+    """The same filter as Synthesis, a whole frame at once with NumPy."""
+
+    def __init__(self) -> None:
+        self.old = np.zeros((15, 64))  # the last values of the matrix, the oldest first
+
+    def frame(self, blocks: list[list[float]]):
+        values = np.concatenate((self.old, np.array(blocks) @ _ARRAY_MATRIX))
+        self.old = values[36:].copy()
+        return (values.take(_WHERE) * _ARRAY_WINDOW).sum(axis=1).reshape(1152)
+
+
+def _pcm(channels: list) -> bytes:
+    """Signed 16 bit little endian samples, the channels interleaved, of samples from -1 to 1."""
+    if np is not None:
+        both = np.stack(channels, axis=1) * 32768
+        return np.clip(np.rint(both), -32768, 32767).astype("<i2").tobytes()
+    flat = [max(-32768, min(32767, round(channel[i] * 32768))) for i in range(1152) for channel in channels]
+    return struct.pack(f"<{len(flat)}h", *flat)
+
 
 @dataclass(frozen=True)
 class Header:
@@ -137,16 +177,14 @@ def read_header(data, at: int = 0) -> Header | None:
 
 class _Bits:
     def __init__(self, data: bytes, at: int) -> None:
-        self.data, self.at = data, at * 8
+        self.value, self.length, self.at = int.from_bytes(data, "big"), len(data) * 8, at * 8
 
     def read(self, count: int) -> int:
         end = self.at + count
-        if end > len(self.data) * 8:
+        if end > self.length:
             raise ValueError("the frame ends before its audio does")
-        value = int.from_bytes(self.data[self.at // 8:(end + 7) // 8], "big")
-        value = value >> (-end % 8) & ((1 << count) - 1)
         self.at = end
-        return value
+        return self.value >> (self.length - end) & ((1 << count) - 1)
 
 
 def frame_crc(data: bytes, bits: int) -> int:
@@ -243,7 +281,7 @@ class Reader:
     def __init__(self, bitrate_kbps: int) -> None:
         self.bitrate_kbps = bitrate_kbps
         self.out = Decoded()
-        self.filters: list[Synthesis] = []
+        self.filters: list = []
         self.buffer = bytearray()
         self.locked = False
         self.on_frame = None  # called with every frame as it was received
@@ -290,7 +328,8 @@ class Reader:
             self.locked = True
             if out.header is None:
                 out.header = header
-                filters.extend(Synthesis() for _ in range(header.channels))
+                kind = Synthesis if np is None else ArraySynthesis
+                filters.extend(kind() for _ in range(header.channels))
             elif header.channels != out.header.channels:
                 out.problem("error", "channels-changed", "the number of channels changes: the first one is kept")
             frame = bytes(data[at:at + header.size])
@@ -311,10 +350,8 @@ class Reader:
                 out.pads.feed(frame[6:end] + frame[-2:])
             channels = []
             for ch, synthesis in enumerate(filters):
-                source = samples[min(ch, len(samples) - 1)]
-                channels.append([value for block in source for value in synthesis.run(block)])
-            flat = [max(-32768, min(32767, round(channel[i] * 32768))) for i in range(1152) for channel in channels]
-            out.pcm += struct.pack(f"<{len(flat)}h", *flat)
+                channels.append(synthesis.frame(samples[min(ch, len(samples) - 1)]))
+            out.pcm += _pcm(channels)
             at += header.size
         del data[:at]
 
