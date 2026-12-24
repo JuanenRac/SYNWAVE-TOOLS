@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- Analyzers: a PFT packet with a number or size of Reed-Solomon chunks that no sender produces is given up at once, and a damaged EDI file is read in one pass; before, one crafted datagram or file could keep the analyzer busy for minutes.
+- Analyzers: control characters in the labels of a stream are shown as blanks in the text report.
 - Audio reader (`python -m synwave_tools.decoder`, before the DAB+ reader): DAB programmes (MPEG layer II, 48 and 24 kHz) are decoded to
   `audio.wav` by a decoder of this repository, with the frame CRC and the label and slideshow of their PAD; EDI streams are read as well as
   ETI ones. DAB+ access units are also written as `audio.loas`, and `--aac-command` gives them to an AAC decoder that you provide; no AAC

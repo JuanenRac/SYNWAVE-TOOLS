@@ -14,6 +14,7 @@ Exit code 0 without errors, 1 with errors (with --strict also with warnings), 2 
 from __future__ import annotations
 
 import argparse
+import re
 import socket
 import sys
 from contextlib import nullcontext
@@ -26,6 +27,10 @@ from synwave_tools.frames import Checker, Frame, Stream
 MAX_AF_PAYLOAD = 1 << 20
 MAX_FRAGMENTS = 4096
 WINDOW = 16  # PFT packets kept waiting for their missing fragments
+MAX_CHUNKS = 512  # Reed-Solomon chunks of one PFT packet: an AF packet of about 100 KB, far more than DAB needs
+# With more than one chunk the standard cuts into pieces of more than half of 207 bytes (TS 102 821 clause 7.3).
+MIN_SHARED_K = reed_solomon.DATA // 2 + 1
+_MARK = re.compile(rb"AF|PF")
 
 
 class PacketError(ValueError):
@@ -129,7 +134,7 @@ def assemble(packet: dict) -> tuple[bytes, bool] | None:
     word = k + reed_solomon.PARITY
     chunks = count * size // word
     length = chunks * k - packet["z"]
-    if not chunks or length < 12 or any(len(p) != size for p in parts.values()):
+    if not chunks or chunks > MAX_CHUNKS or (chunks > 1 and k < MIN_SHARED_K) or length < 12 or any(len(p) != size for p in parts.values()):
         return None
     out = bytearray()
     restored = False
@@ -261,8 +266,8 @@ def split(data: bytes):
             yield data[at:at + size]
             at += size
             continue
-        found = [p for p in (data.find(b"AF", at + 1), data.find(b"PF", at + 1)) if p >= 0]
-        end = min(found) if found else len(data)
+        mark = _MARK.search(data, at + 1)  # one pass: looking for each mark on its own reads the rest again every time
+        end = mark.start() if mark else len(data)
         yield data[at:end]  # not a whole piece: the analyzer reports it
         at = end
 

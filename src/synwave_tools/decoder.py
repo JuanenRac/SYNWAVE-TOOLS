@@ -26,7 +26,7 @@ import wave
 from pathlib import Path
 
 from synwave_tools import edi, eti, loas, mp2, superframe
-from synwave_tools.frames import Issues
+from synwave_tools.frames import Issues, printable
 from synwave_tools.pad import PadDecoder, data_stream_element
 
 NO_AUDIO = "not decoded: there is no AAC decoder here (see --aac-command)"
@@ -170,10 +170,6 @@ def _taken(out: io.BytesIO, report: dict, ident: int) -> tuple[bytes, int, dict]
         if row["id"] == ident and row.get("bitrate_kbps"):
             return out.getvalue(), int(row["bitrate_kbps"]), report
     raise ValueError(f"the stream has no sub-channel {ident}")
-
-
-def printable(text: str) -> str:
-    return "".join(c if c.isprintable() else " " for c in text)
 
 
 def label_lines(labels: list[dict]) -> list[str]:

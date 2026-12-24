@@ -236,11 +236,16 @@ class Checker:
         return out
 
 
+def printable(text: str) -> str:
+    """Labels come from the stream: control characters must not reach the terminal."""
+    return "".join(c if c.isprintable() else " " for c in text)
+
+
 def text_report(report: dict) -> str:
     ensemble = report["ensemble"]
     eid = "unknown" if ensemble["eid"] is None else f"{ensemble['eid']:04X}"
     lines = [f"{report['format']}: {report['frames']} frames ({report['frames'] * 24 / 1000:.3f} s)",
-             f"ensemble {eid} {ensemble['label'] or '(no label)'}", "", "sub-channels:"]
+             f"ensemble {eid} {printable(ensemble['label'] or '(no label)')}", "", "sub-channels:"]
     for row in report["sub_channels"]:
         info = row.get("fig", {})
         protection = (f"EEP level {info['level']}-{'AB'[info['option']] if info['option'] < 2 else '?'}, {info['size']} CU"
@@ -250,7 +255,7 @@ def text_report(report: dict) -> str:
     lines.append("services:")
     for service in report["services"]:
         parts = ", ".join(str(p.get("sub_channel", f"SCId {p.get('service_component')}")) for p in service.get("components", []))
-        lines.append(f"  {service['sid']:04X}  {service.get('label', '(no label)')!s:16}  sub-channels: {parts or '-'}")
+        lines.append(f"  {service['sid']:04X}  {printable(service.get('label', '(no label)')):16}  sub-channels: {parts or '-'}")
     lines.append(f"time stamps: {report['time']['stamped_frames']} of {report['frames']} frames")
     lines.append("FIGs: " + ", ".join(f"{name} x{count}" for name, count in report["fig_counts"].items()))
     for name, value in report.get("transport", {}).items():
