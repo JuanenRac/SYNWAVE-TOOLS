@@ -4,6 +4,13 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- Stream inspector (`python -m synwave_tools.inspector`): ETI(NI), also streamed and framed, EDI from a file, UDP or TCP, and FIC dumps. It decodes
+  the FIGs that describe a multiplex, FIG 1 and FIG 2 labels, gives services, components, protection, time stamps, repetition of each FIG and the
+  errors, as text or JSON.
+- Workflow `Reference compare`: the inspector and etisnoop read the same ETI files and the values both name must agree (simulated data).
+- Labels of the stream analyzers use the whole EBU Latin table; FIGs about other ensembles and about the next configuration no longer change the
+  description of this one.
+- Analyzers: the size, bit rate and protection of sub-channels with unequal error protection are checked, and they count for the capacity.
 - DAB audio reader: an X-PAD field without contents indicators is read at the full length of the field before it, so a slide sent that way (ODR-PadEnc does) is received; before, its data was cut and the picture never arrived.
 
 ## [0.0.2] - DAB audio decoder and safer analyzers

@@ -10,10 +10,19 @@ FIGs that are not decoded here are only counted.
 """
 from __future__ import annotations
 
+from synwave_tools import charset as charsets
 from synwave_tools.crc import crc16
 
 FIB_BYTES = 32
 CAPACITY_UNITS = 864
+# Unequal error protection: (kbit/s, protection level, capacity units) of table indices 0 to 63.
+_UEP_ROWS = {32: (16, 21, 24, 29, 35), 48: (24, 29, 35, 42, 52), 56: (29, 35, 42, 52), 64: (32, 42, 48, 58, 70),
+             80: (40, 52, 58, 70, 84), 96: (48, 58, 70, 84, 104), 112: (58, 70, 84, 104), 128: (64, 84, 96, 116, 140),
+             160: (80, 104, 116, 140, 168), 192: (96, 116, 140, 168, 208), 224: (116, 140, 168, 208, 232),
+             256: (128, 168, 192, 232, 280), 320: (160, 208, 280), 384: (192, 280, 416)}
+_UEP_LEVELS = {320: (5, 4, 2), 384: (5, 3, 1)}  # the other bit rates go from level 5 downwards
+UEP_TABLE = tuple((rate, level, units) for rate, sizes in _UEP_ROWS.items()
+                  for level, units in zip(_UEP_LEVELS.get(rate, (5, 4, 3, 2, 1)), sizes))
 _EEP_CU = {0: ((12, 8, 6, 4), 8), 1: ((27, 21, 18, 15), 32)}  # option: (CU per step for levels 1 to 4, kbit/s step)
 
 
@@ -28,11 +37,11 @@ def eep_capacity_units(bitrate_kbps: int, option: int, level: int) -> int | None
 
 
 def _text(raw: bytes, charset: int) -> str:
+    """Dynamic labels as the audio reader shows them: ASCII as it is, any other code as a replacement mark."""
     raw = raw.rstrip(b"\x00")
     if charset == 15:
         return raw.decode("utf-8", "replace").rstrip()
-    # EBU Latin agrees with ASCII on the characters in common use; any other code is shown as a replacement mark.
-    return "".join(chr(b) if 0x20 <= b <= 0x7E else "�" for b in raw).rstrip()
+    return "".join(chr(b) if 0x20 <= b <= 0x7E else "\ufffd" for b in raw).rstrip()
 
 
 class Ensemble:
@@ -77,12 +86,14 @@ class Ensemble:
         if kind == 0:
             extension, long_sid, other = data[0] & 0x1F, bool(data[0] & 0x20), bool(data[0] & 0x40)
             self._count(f"0/{extension}")
-            if not other:  # FIGs about other ensembles are only counted
+            # FIGs about other ensembles and those of the next configuration (C/N) do not describe this one.
+            if not other and not (data[0] & 0x80 and extension in (1, 2, 3, 8, 13, 14)):
                 self._fig0(extension, long_sid, data[1:])
         elif kind == 1:
             extension = data[0] & 0x07
             self._count(f"1/{extension}")
-            self._label(extension, data[0] >> 4, data[1:])
+            if not data[0] & 0x08:  # OE: a label of another ensemble
+                self._label(extension, data[0] >> 4, data[1:])
         else:
             self._count(str(kind))
 
@@ -169,11 +180,11 @@ class Ensemble:
         if len(body) != size + 18:
             self.problems.append(("label-length", "a label FIG has the wrong length"))
             return
-        label = _text(body[size:size + 16], charset)
+        label = charsets.decode(body[size:size + 16], charset)
         flags = body[size + 16] << 8 | body[size + 17]
         if bin(flags).count("1") > 8:
             self.problems.append(("label-flags", "a short label asks for more than 8 characters"))
-        short = "".join(c for i, c in enumerate(label.ljust(16)) if flags & (0x8000 >> i)).rstrip()
+        short = charsets.short(label, flags)
         if extension == 0:
             self.eid_of_label = body[0] << 8 | body[1]
             self.label, self.short_label = label, short
