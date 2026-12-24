@@ -52,24 +52,35 @@ warning). Wrong bytes at unknown places are reported, not corrected. Only the DE
 Both analyzers were written from the ETSI specifications (ETS 300 799, EN 300 401, TS 102 821, TS 102 693). They have only met streams made by
 SYNWAVE and by their own tests: they are not a conformance certificate, and they say nothing about radio signals or hardware.
 
-## DAB+ reader
+## Audio reader
 
 ```bash
 python -m synwave_tools.decoder stream.eti --subchannel 1 [--out DIR] [--json] [--strict]
-python -m synwave_tools.decoder subchannel.bin --bitrate 64 [--out DIR] [--json] [--strict]
+python -m synwave_tools.decoder stream.edi --subchannel 5 --out DIR
+python -m synwave_tools.decoder subchannel.bin --bitrate 64 [--codec dab|dab+] [--out DIR]
 ```
 
-Reads one DAB+ sub-channel, from an ETI(NI) stream or from the bytes written by `--extract` of either analyzer. It finds the audio super frames,
-corrects them with their Reed-Solomon code (up to five wrong bytes in each code word), checks the Fire code, the header and the CRC of every access
-unit, and reads the programme associated data: the dynamic label (DLS) with its DL Plus tags and the MOT slideshow. With `--out` it writes
-`access_units.bin` (each access unit after its length in two bytes), `dls.txt`, the pictures and `report.json`. Exit codes as for the analyzers.
+Reads one audio sub-channel, from an ETI(NI) stream, an EDI stream or the bytes written by `--extract` of either analyzer, and tells DAB from
+DAB+ by its frames. With `--out` it writes `dls.txt` (the dynamic label with its DL Plus tags), the pictures of the MOT slideshow, `report.json`
+and:
 
-**It does not decode audio.** AAC (DAB+) needs the tables of ISO/IEC 14496-3 and MPEG layer II (DAB) those of ISO/IEC 11172-3, which are not part
-of this repository, so no sound and no WAV file come out and DAB sub-channels are not read. Other limits: MOT in header mode only (no directory
-mode), one X-PAD programme per sub-channel, EBU Latin labels are shown only for the characters it shares with ASCII, and only the DL Plus content
-types for title and artist have names (the others are shown by number).
+- **DAB** (MPEG layer II, 48 and 24 kHz): `audio.wav`, decoded here. The frame CRC is checked; a damaged frame becomes silence of the same length.
+- **DAB+**: `access_units.bin` (each access unit after its length in two bytes) and `audio.loas`, the same units framed for an AAC decoder. The
+  audio super frames are corrected with their Reed-Solomon code (up to five wrong bytes in each code word) and the Fire code, the header and the
+  CRC of every access unit are checked. **The AAC sound is not decoded here.** To get `audio.wav`, name a decoder of your own that reads LOAS
+  and can do frames of 960 samples, with `{input}` and `{output}` where the two files go; it is run without a shell:
 
-Written from ETSI TS 102 563, EN 300 401, TS 102 980, EN 301 234 and TS 101 499. It has only met streams made by SYNWAVE and by its own tests.
+```bash
+python -m synwave_tools.decoder stream.eti --subchannel 1 --out DIR --aac-command "ffmpeg -y -f loas -i {input} {output}"
+```
+
+Exit codes as for the analyzers. The layer II decoder is plain Python and takes about as long as the sound or more. Other limits: MOT in header
+mode only (no directory mode), one X-PAD programme per sub-channel, the scale factor CRC of DAB is not checked, EBU Latin labels are shown only
+for the characters it shares with ASCII, and only the DL Plus content types for title and artist have names (the others are shown by number).
+
+Written from ETSI TS 102 563, EN 300 401, TS 102 980, EN 301 234 and TS 101 499 and the layer II audio standards ISO/IEC 11172-3 and 13818-3,
+whose tables it holds. Its sound has been compared with that of ffmpeg on streams made by twolame and SYNWAVE; no broadcast recording and no
+receiver.
 
 ## Log check
 
