@@ -8,7 +8,8 @@
 
     python tools/chain_check.py prepare DIR    # writes the settings of synwave-encoderd and synwave-muxd and a picture
     (run synwave-encoderd with DIR/encoderd.conf and DIR/short.conf, then synwave-muxd with DIR/muxd.conf;
-     run synwave-dabframes to make DIR/units.bin, DIR/units.dabp and DIR/test.mp2, then synwave-muxd with DIR/units.conf)
+     run synwave-dabframes to make DIR/units.bin, DIR/units.dabp and DIR/test.mp2, then synwave-muxd with DIR/units.conf;
+     run synwave-dabframes to make DIR/pad_silence.dabp from DIR/now.txt and DIR/slides, then DIR/room.bin and DIR/pad_units.dabp)
     python tools/chain_check.py verify DIR
 
 DIR/multiplex.conf is the example of SYNWAVE-MUX. The workflow `Chain` runs all the steps.
@@ -62,6 +63,7 @@ def prepare(folder: Path) -> None:
                        f"input.{MP2_SUB_CHANNEL} = file:test.mp2", "eti_file = units.eti", "edi_file = units.edi",
                        "pace = fast", f"max_frames = {FRAMES}", "time_stamps = on"],
     }
+    settings["now.txt"] = [f"StreamTitle='{ARTIST} - {TITLE}';"]  # what is playing, as a stream says it
     for name, lines in settings.items():
         (folder / name).write_text("\n".join(lines) + "\n", encoding="utf-8")
 
@@ -116,6 +118,21 @@ def verify_units(folder: Path, expect) -> None:
     expect("six wrong bytes per word are reported", report["result"], "FAIL")
 
 
+def verify_pad_files(folder: Path, expect) -> None:
+    """The label and the picture that synwave-dabframes took from files and put in its super frames."""
+    room = read_units((folder / "room.bin").read_bytes())
+    for name in ("pad_silence.dabp", "pad_units.dabp"):
+        report, units, pads = decoder.decode((folder / name).read_bytes(), BITRATE)
+        print(decoder.text_report(report))
+        expect(f"{name}: reader", (report["result"], report["errors"], report["warnings"]), ("PASS", 0, 0))
+        labels = [(label["text"], [(tag["name"], tag["text"]) for tag in label["tags"]]) for label in pads.labels]
+        expect(f"{name}: label of the metadata", labels, [(LABEL, [("ITEM.ARTIST", ARTIST), ("ITEM.TITLE", TITLE)])])
+        expect(f"{name}: pictures", [(slide["name"], slide["data"] == picture()) for slide in pads.slides], [("chain.png", True)])
+        if name == "pad_units.dabp":
+            expect(f"{name}: the access units follow their PAD unchanged",
+                   (len(units), all(unit.endswith(sent) for unit, sent in zip(units, room))), (len(room), True))
+
+
 def verify(folder: Path) -> list[str]:
     wrong: list[str] = []
 
@@ -152,6 +169,7 @@ def verify(folder: Path) -> list[str]:
     print(decoder.text_report(report))
     expect("short X-PAD", (report["result"], [label["text"] for label in pads.labels]), ("PASS", [SHORT_LABEL]))
     verify_units(folder, expect)
+    verify_pad_files(folder, expect)
     return wrong
 
 
