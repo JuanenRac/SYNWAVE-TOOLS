@@ -237,59 +237,91 @@ def looks_like_layer_two(data: bytes, bitrate_kbps: int) -> bool:
     return False
 
 
+class Reader:
+    """The frames of a DAB sub-channel, fed piece by piece. The sound is added to `out.pcm`; take it from there."""
+
+    def __init__(self, bitrate_kbps: int) -> None:
+        self.bitrate_kbps = bitrate_kbps
+        self.out = Decoded()
+        self.filters: list[Synthesis] = []
+        self.buffer = bytearray()
+        self.locked = False
+        self.on_frame = None  # called with every frame as it was received
+
+    def feed(self, data: bytes) -> None:
+        self.buffer += data
+        self._run(False)
+
+    def finish(self) -> Decoded:
+        self._run(True)
+        out = self.out
+        if not out.counts["frames"]:
+            out.problem("error", "no-frame", "no Layer II frame of this bit rate was found")
+        elif self.buffer:
+            out.problem("warning", "partial-frame", "the stream ends inside a frame")
+        if out.counts["bytes_skipped"] and not out.counts["losses_of_synchronisation"] and out.counts["frames"]:
+            out.problem("info", "late-synchronisation", "the stream does not start with a frame",
+                        out.counts["bytes_skipped"])
+        return out
+
+    def _run(self, final: bool) -> None:
+        data, out, filters = self.buffer, self.out, self.filters
+        at = 0
+        while at + 4 <= len(data):
+            header = read_header(data, at)
+            if header and (header.bitrate_kbps != self.bitrate_kbps
+                           or (out.header and header.sample_rate_hz != out.header.sample_rate_hz)):
+                header = None
+            if header and not final and at + header.size + (0 if self.locked else 4) > len(data):
+                break  # the rest of the frame, or the header after it, has not arrived yet
+            if header and at + header.size > len(data):
+                header = None
+            if header and not self.locked and at + header.size + 4 <= len(data) and not read_header(data, at + header.size):
+                header = None  # not a frame: the next one does not follow
+            if header is None:
+                if self.locked:
+                    self.locked = False
+                    out.counts["losses_of_synchronisation"] += 1
+                    out.problem("error", "frame-lost", "there is no frame header where one was expected")
+                    out.pads.gap()
+                out.counts["bytes_skipped"] += 1
+                at += 1
+                continue
+            self.locked = True
+            if out.header is None:
+                out.header = header
+                filters.extend(Synthesis() for _ in range(header.channels))
+            elif header.channels != out.header.channels:
+                out.problem("error", "channels-changed", "the number of channels changes: the first one is kept")
+            frame = bytes(data[at:at + header.size])
+            out.counts["frames"] += 1
+            if self.on_frame is not None:
+                self.on_frame(frame)
+            if not header.protected:
+                out.problem("warning", "no-crc", "the frame has no CRC, which DAB needs")
+            try:
+                samples = subband_samples(frame, header)
+            except ValueError as error:
+                out.problem("error", "frame-damaged", str(error))
+                out.counts["frames_muted"] += 1
+                out.pads.gap()
+                samples = [[[0.0] * 32 for _ in range(36)] for _ in range(header.channels)]
+            else:
+                end = header.size - 2 - header.scale_crc_bytes
+                out.pads.feed(frame[6:end] + frame[-2:])
+            channels = []
+            for ch, synthesis in enumerate(filters):
+                source = samples[min(ch, len(samples) - 1)]
+                channels.append([value for block in source for value in synthesis.run(block)])
+            flat = [max(-32768, min(32767, round(channel[i] * 32768))) for i in range(1152) for channel in channels]
+            out.pcm += struct.pack(f"<{len(flat)}h", *flat)
+            at += header.size
+        del data[:at]
+
+
 def decode(data: bytes, bitrate_kbps: int) -> Decoded:
     """The sound and the programme associated data of the bytes of a DAB sub-channel. A frame that cannot be read gives
     silence of the same length."""
-    out = Decoded()
-    filters: list[Synthesis] = []
-    at, locked = 0, False
-    while at + 4 <= len(data):
-        header = read_header(data, at)
-        if header and (header.bitrate_kbps != bitrate_kbps or at + header.size > len(data)
-                       or (out.header and header.sample_rate_hz != out.header.sample_rate_hz)):
-            header = None
-        if header and not locked and at + header.size + 4 <= len(data) and not read_header(data, at + header.size):
-            header = None  # not a frame: the next one does not follow
-        if header is None:
-            if locked:
-                locked = False
-                out.counts["losses_of_synchronisation"] += 1
-                out.problem("error", "frame-lost", "there is no frame header where one was expected")
-                out.pads.gap()
-            out.counts["bytes_skipped"] += 1
-            at += 1
-            continue
-        locked = True
-        if out.header is None:
-            out.header = header
-            filters = [Synthesis() for _ in range(header.channels)]
-        elif header.channels != out.header.channels:
-            out.problem("error", "channels-changed", "the number of channels changes: the first one is kept")
-        frame = data[at:at + header.size]
-        out.counts["frames"] += 1
-        if not header.protected:
-            out.problem("warning", "no-crc", "the frame has no CRC, which DAB needs")
-        try:
-            samples = subband_samples(frame, header)
-        except ValueError as error:
-            out.problem("error", "frame-damaged", str(error))
-            out.counts["frames_muted"] += 1
-            out.pads.gap()
-            samples = [[[0.0] * 32 for _ in range(36)] for _ in range(header.channels)]
-        else:
-            end = header.size - 2 - header.scale_crc_bytes
-            out.pads.feed(frame[6:end] + frame[-2:])
-        channels = []
-        for ch, synthesis in enumerate(filters):
-            source = samples[min(ch, len(samples) - 1)]
-            channels.append([value for block in source for value in synthesis.run(block)])
-        flat = [max(-32768, min(32767, round(channel[i] * 32768))) for i in range(1152) for channel in channels]
-        out.pcm += struct.pack(f"<{len(flat)}h", *flat)
-        at += header.size
-    if not out.counts["frames"]:
-        out.problem("error", "no-frame", "no Layer II frame of this bit rate was found")
-    elif at < len(data):
-        out.problem("warning", "partial-frame", "the stream ends inside a frame")
-    if out.counts["bytes_skipped"] and not out.counts["losses_of_synchronisation"] and out.counts["frames"]:
-        out.problem("info", "late-synchronisation", "the stream does not start with a frame", out.counts["bytes_skipped"])
-    return out
+    reader = Reader(bitrate_kbps)
+    reader.feed(data)
+    return reader.finish()

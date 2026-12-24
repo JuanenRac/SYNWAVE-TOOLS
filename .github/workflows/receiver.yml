@@ -1,0 +1,58 @@
+# =============================================================================
+# SYNWAVE - Software receiver against dablin
+# Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+# GPL-3.0-or-later - see LICENSE
+# =============================================================================
+# One ensemble with AAC LC, layer II, HE-AAC and HE-AAC v2 services (simulated signals, no radio) is received by
+# synwave_tools.receiver and by dablin, and the two sounds are compared. dablin, twolame and ODR-AudioEnc are test
+# programs of this job only: nothing of them is part of or shipped with SYNWAVE.
+
+name: Receiver
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: receiver-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+jobs:
+  compare:
+    name: Same sound as an independent receiver
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install the test programs
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends dablin libfaad2 twolame python3-numpy autoconf automake libtool pkg-config libzmq3-dev libcurl4-openssl-dev
+      - name: Build the encoder and the multiplexer
+        run: |
+          for name in ENCODER MUX; do
+            git clone --quiet --depth 1 "https://github.com/JuanenRac/SYNWAVE-$name.git" "$RUNNER_TEMP/$name"
+            cmake -S "$RUNNER_TEMP/$name" -B "$RUNNER_TEMP/$name-build" -DCMAKE_BUILD_TYPE=Release
+          done
+          cmake --build "$RUNNER_TEMP/ENCODER-build" --parallel 4 --target synwave-encoderd
+          cmake --build "$RUNNER_TEMP/MUX-build" --parallel 4 --target synwave-muxd
+      - name: Build the HE-AAC test encoder
+        run: |
+          git clone --quiet --depth 1 --branch v3.6.0 https://github.com/Opendigitalradio/ODR-AudioEnc.git "$RUNNER_TEMP/odr"
+          cd "$RUNNER_TEMP/odr"
+          test "$(git rev-parse HEAD)" = 20d3b59de3aa330059139d54a40c368230683a7b
+          ./bootstrap
+          ./configure
+          make -j4
+      - name: Receive with both and compare
+        run: |
+          dablin -h 2>&1 || true
+          /usr/bin/python3 tools/receiver_check.py "$RUNNER_TEMP/ENCODER-build/synwave-encoderd" "$RUNNER_TEMP/MUX-build/synwave-muxd" "$RUNNER_TEMP/odr/odr-audioenc"

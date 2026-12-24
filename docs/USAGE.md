@@ -82,6 +82,28 @@ Written from ETSI TS 102 563, EN 300 401, TS 102 980, EN 301 234 and TS 101 499 
 whose tables it holds. Its sound has been compared with that of ffmpeg on streams made by twolame and SYNWAVE; no broadcast recording and no
 receiver.
 
+## Software receiver
+
+```bash
+python -m synwave_tools.receiver stream.eti --list
+python -m synwave_tools.receiver stream.edi --service "Radio One" --wav radio.wav --out DIR --meter
+some-source | python -m synwave_tools.receiver - --service 4001 --pcm - | aplay -f S16_LE -r 48000 -c 2
+python -m synwave_tools.receiver --listen 127.0.0.1:12000 --service 4001 --wav - > radio.wav
+```
+
+It receives a programme of a multiplex stream, not of the air. The input is ETI(NI) or EDI (AF and PFT), from a file, standard input or UDP, and is
+read as it arrives. The service is named by its label or hexadecimal identifier (`--service`), by its sub-channel (`--subchannel`), or is the only
+one there is (`--first`: the first one); `--component 1` takes its secondary audio. `--wav` and `--pcm` write the sound (`-`: standard output, and
+then all text goes to standard error), `--untouched` the audio as received (MP2 frames, or LOAS for DAB+), `--out` the dynamic label, the pictures
+of the slideshow and `report.json`, and `--meter SECONDS` shows peak and RMS level of each channel. Frames that are missing become silence.
+
+DAB (layer II) is decoded by this repository. **The AAC sound of DAB+ needs libfaad2** (`apt install libfaad2`, GPL-2.0-or-later; `SYNWAVE_FAAD`
+names another file of it). Without it the services, labels and pictures are still read, and asking for sound is an error. AAC may need a patent
+licence where you use it. The layer II decoder is plain Python: a little faster than real time on a PC, maybe not on a small computer.
+
+It is not a radio receiver: nothing here reads a tuner or IQ samples. It has no window, does not set a volume and does not play by itself. Secondary
+data services, programme types and announcements are not shown.
+
 ## Log check
 
 ```bash

@@ -4,6 +4,12 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- Software receiver (`python -m synwave_tools.receiver`) for ETI(NI) and EDI streams, no radio: list of services, choice by name, identifier or
+  sub-channel, DAB (layer II) and DAB+ sound to WAV, raw samples or standard output, the audio as received (`--untouched`), dynamic label,
+  slideshow and a level meter; input from a file, standard input or EDI over UDP, read as it arrives. The AAC sound of DAB+ is decoded by
+  libfaad2 (GPL-2.0-or-later) when the system has it; nothing of it is part of the repository.
+- Workflow `Receiver`: the sound of AAC LC, layer II, HE-AAC and HE-AAC v2 services of one ensemble is compared with what dablin decodes (simulated
+  signals).
 - DAB audio reader: an X-PAD field without contents indicators is read at the full length of the field before it, so a slide sent that way (ODR-PadEnc does) is received; before, its data was cut and the picture never arrived.
 
 ## [0.0.2] - DAB audio decoder and safer analyzers
