@@ -5,7 +5,8 @@
 # =============================================================================
 
 # Builds synwave-muxd from the public SYNWAVE-MUX, lets it write an ETI file and an EDI file and send EDI with PFT and
-# Reed-Solomon over the loopback, and reads all three with the analyzers of this repository. Simulated data, no radio.
+# Reed-Solomon over the loopback, and reads all three with the analyzers of this repository. Then the same stream goes
+# through synwave-ediforward and is read again. Simulated data, no radio.
 
 name: MUX output
 
@@ -39,7 +40,7 @@ jobs:
         run: |
           git clone --quiet --depth 1 https://github.com/JuanenRac/SYNWAVE-MUX.git "$RUNNER_TEMP/mux"
           cmake -S "$RUNNER_TEMP/mux" -B "$RUNNER_TEMP/mux-build" -DCMAKE_BUILD_TYPE=Release
-          cmake --build "$RUNNER_TEMP/mux-build" --target synwave-muxd
+          cmake --build "$RUNNER_TEMP/mux-build" --target synwave-muxd synwave-ediforward
       - name: Run it and analyse
         env:
           PYTHONPATH: src
@@ -70,4 +71,23 @@ jobs:
           echo "== ETI"; python -m synwave_tools.eti "$work/out.eti" --strict || status=1
           echo "== EDI"; python -m synwave_tools.edi "$work/out.edi" --strict || status=1
           grep -q "frames (6.000 s)" "$work/udp.txt" || { echo "not all 250 frames arrived over UDP"; status=1; }
+          {
+            echo "input = udp:127.0.0.1:12000"
+            echo "udp_enabled = true"
+            echo "udp_port = 12001"
+            echo "pft_enabled = true"
+            echo "pft_fec = true"
+            echo "pft_recoverable = 2"
+            echo "max_packets = 250"
+          } > "$work/forward.conf"
+          python -m synwave_tools.edi --listen 127.0.0.1:12001 --datagrams 100000 --timeout 10 --strict > "$work/forward.txt" &
+          listener=$!
+          timeout 60 "$RUNNER_TEMP/mux-build/synwave-ediforward" --config "$work/forward.conf" &
+          forwarder=$!
+          sleep 2
+          "$RUNNER_TEMP/mux-build/synwave-muxd" --config "$work/muxd.conf"
+          wait "$forwarder" || status=1
+          wait "$listener" || status=1
+          echo "== Forwarded UDP with PFT"; cat "$work/forward.txt"
+          grep -q "frames (6.000 s)" "$work/forward.txt" || { echo "not all 250 frames were forwarded"; status=1; }
           exit $status
