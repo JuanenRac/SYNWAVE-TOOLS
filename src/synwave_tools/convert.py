@@ -28,6 +28,7 @@ FORMATS = ("eti", "eti-streamed", "eti-framed", "edi", "edi-pft")
 TICKS_PER_SECOND = 16_384_000
 UNIX_2000 = 946_684_800
 UTCO = 5  # TAI-UTC minus 32 seconds, unchanged since 2017
+HELD = 8  # ETI frames kept at most until a FIG 0/0 says where the count is
 
 
 class _Pieces:
@@ -71,6 +72,16 @@ def read(source: transport.Source, checker: Checker | None = None, counts: dict 
         yield frame, None
 
 
+def cif_count(fic: bytes) -> int | None:
+    """The CIF count of the FIG 0/0 of a frame, when it has one."""
+    for at in range(0, len(fic), FIB_BYTES):
+        ensemble = Ensemble()
+        ensemble.feed(fic[at:at + FIB_BYTES])
+        if ensemble.cif_count is not None:
+            return ensemble.cif_count
+    return None
+
+
 class Times:
     """Gives the frames of ETI, which only carry the fraction of a second, a count modulo 5000 and whole seconds."""
 
@@ -91,12 +102,9 @@ class Times:
         if self.low is not None and low < self.low:
             self.high = (self.high + 1) % 20
         self.low = low
-        for at in range(0, len(frame.fic), FIB_BYTES):
-            ensemble = Ensemble()
-            ensemble.feed(frame.fic[at:at + FIB_BYTES])
-            if ensemble.cif_count is not None and ensemble.cif_count % 250 == low:
-                self.high = ensemble.cif_count // 250  # FIG 0/0 knows the upper part
-                break
+        count = cif_count(frame.fic)
+        if count is not None and count % 250 == low:
+            self.high = count // 250  # FIG 0/0 knows the upper part
         return self.high * 250 + low
 
 
@@ -109,7 +117,8 @@ class Writer:
             raise ValueError(f"unknown format {kind}")
         self.sink, self.kind, self.recoverable, self.size = sink, kind, recoverable, size
         self.times = times or Times()
-        self.frames = 0
+        self.frames = self.sent = 0
+        self.held: list[Frame] | None = [] if kind.startswith("edi") else None
         if kind == "eti-framed":
             handle = getattr(sink, "handle", None)
             if handle is None or not handle.seekable():
@@ -118,25 +127,45 @@ class Writer:
 
     def write(self, frame: Frame, payload: bytes | None = None) -> None:
         """`payload`, the TAG packet the frame came in, is passed on as it is to an EDI output."""
-        if self.kind.startswith("edi"):
-            if payload is None:
-                frame = copy.copy(frame)
-                count = self.times.complete(frame)
-                payload = compose.tag_packet(frame, count)
-            packet = compose.af_packet(payload, self.frames)
-            if self.kind == "edi":
-                self.sink.write(packet)
-            else:
-                for fragment in compose.pft_fragments(packet, self.frames, self.recoverable, self.size):
-                    self.sink.write(fragment)
-        elif self.kind == "eti":
-            self.sink.write(compose.eti_frame(frame))
-        else:
-            data = compose.eti_frame(frame, padded=False)
-            self.sink.write(len(data).to_bytes(2, "little") + data)
         self.frames += 1
+        if not self.kind.startswith("edi"):
+            data = compose.eti_frame(frame, padded=self.kind == "eti")
+            self.sink.write(data if self.kind == "eti" else len(data).to_bytes(2, "little") + data)
+        elif payload is not None:
+            self._packet(payload)
+        elif self.held is None:
+            self._compose(frame)
+        else:
+            # ETI counts modulo 250. The upper part comes with FIG 0/0, which not every frame has: wait for one.
+            self.held.append(frame)
+            count = cif_count(frame.fic)
+            if count is not None or len(self.held) > HELD:
+                self._release(count)
+
+    def _release(self, count: int | None) -> None:
+        held, self.held = self.held or [], None
+        if count is not None and count % 250 == held[-1].count % 250:
+            self.times.high = (count - len(held) + 1) % 5000 // 250
+        for frame in held:
+            self._compose(frame)
+
+    def _compose(self, frame: Frame) -> None:
+        frame = copy.copy(frame)
+        count = self.times.complete(frame)
+        self._packet(compose.tag_packet(frame, count))
+
+    def _packet(self, payload: bytes) -> None:
+        packet = compose.af_packet(payload, self.sent)
+        if self.kind == "edi":
+            self.sink.write(packet)
+        else:
+            for fragment in compose.pft_fragments(packet, self.sent, self.recoverable, self.size):
+                self.sink.write(fragment)
+        self.sent += 1
 
     def close(self) -> None:
+        if self.held:
+            self._release(None)
         if self.kind == "eti-framed":
             self.sink.handle.seek(0)
             self.sink.handle.write(self.frames.to_bytes(4, "little"))

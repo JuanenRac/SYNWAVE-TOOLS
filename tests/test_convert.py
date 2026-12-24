@@ -13,6 +13,7 @@ import unittest
 from pathlib import Path
 
 import dab_samples as dab
+import fig_samples
 from synwave_tools import compose, convert, discover, edi, eti, reed_solomon, transport
 from synwave_tools.frames import Checker
 from synwave_tools.inspector import utc_of
@@ -122,6 +123,18 @@ class Convert(unittest.TestCase):
         self.assertTrue(utc_of(frames[0].seconds, frames[0].utco, 0).startswith("20"))
         run(str(self.eti), str(self.path("zero.edi")))
         self.assertEqual(frames_of(self.path("zero.edi"))[0].seconds, 0)
+
+    def test_the_upper_part_of_the_count_comes_from_fig_0_0(self):
+        # ETI that starts in the second group of 250: the first frames have no FIG 0/0, a later one says which group.
+        source = b""
+        for i in range(12):
+            count = 3 * 250 + 57 + i
+            zero = fig_samples.fig0(0, fig_samples.b16(dab.EID) + bytes([count // 250, count % 250]))
+            fib = dab.fib(zero) if i == 3 else dab.fib()
+            source += dab.eti(count % 250, fic_data=fib * 3)
+        self.path("late.eti").write_bytes(source)
+        run(str(self.path("late.eti")), str(self.path("late.edi")))
+        self.assertEqual([f.count for f in frames_of(self.path("late.edi"))], [3 * 250 + 57 + i for i in range(12)])
 
     def test_loop_stops_at_the_number_of_frames(self):
         code, _ = run(str(self.eti), str(self.path("loop.eti")), "--loop", "--frames", "250")

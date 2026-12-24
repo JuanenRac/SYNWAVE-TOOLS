@@ -49,7 +49,7 @@ jobs:
           head -c 3000000 /dev/zero > zero.dabp
           head -c 1000000 /dev/zero > zero.packet
           ffmpeg -loglevel error -f lavfi -i sine=frequency=1000:sample_rate=48000 -t 10 -ac 2 tone.wav
-          twolame --bitrate 128 tone.wav tone.mp2
+          twolame --protect --mode s --bitrate 128 tone.wav tone.mp2
           status=0
           python "$GITHUB_WORKSPACE/tools/convert_check.py" "$work" || status=1
           cat summary.md >> "$GITHUB_STEP_SUMMARY" || true
