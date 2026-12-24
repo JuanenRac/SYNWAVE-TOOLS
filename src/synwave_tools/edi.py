@@ -157,9 +157,9 @@ def assemble(packet: dict) -> tuple[bytes, bool] | None:
 class Analyzer:
     """Takes packets and fragments in the order they arrive; `report()` at the end."""
 
-    def __init__(self, extract: int | None = None, out=None, checker: Checker | None = None) -> None:
-        """The bytes of one sub-channel go to `out` when `extract` names it."""
-        self.extract, self.out = extract, out
+    def __init__(self, extract: int | None = None, out=None, checker: Checker | None = None, on_frame=None) -> None:
+        """The bytes of one sub-channel go to `out` when `extract` names it. `on_frame` gets every logical frame."""
+        self.extract, self.out, self.on_frame = extract, out, on_frame
         self.checker = checker or Checker()
         self.issues = self.checker.issues
         self.pending: dict[int, dict] = {}
@@ -197,6 +197,8 @@ class Analyzer:
         frame = read_frame(payload)
         if frame is not None:
             self.checker.feed(frame)
+            if self.on_frame is not None:
+                self.on_frame(frame)
             if self.out is not None:
                 for stream in frame.streams:
                     if stream.scid == self.extract:

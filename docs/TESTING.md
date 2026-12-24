@@ -12,6 +12,7 @@ build-test.bat       # Windows
 | `test_eti.py`, `test_edi.py` | analyzers, with the invented multiplexes of `dab_samples.py`, also damaged and random input |
 | `test_decoder.py` | DAB+ reader: Reed-Solomon, damaged super frames, labels, DL Plus and slideshow, built by `dabplus_samples.py`; random input |
 | `test_audio.py` | DAB sound against a plain coder in `mp2_samples.py`, label and slideshow in layer II frames, LOAS framing, the external AAC command |
+| `test_receiver.py` | software receiver: list, choice, sound, level meter, missing frames, EDI, standard output (no AAC decoder: a stand-in) |
 | `test_records.py` | check of record files |
 | `test_inspector.py` | every FIG the inspector decodes (`fig_samples.py`), cut and random input, containers, FIC dump, EDI over TCP |
 
@@ -28,5 +29,10 @@ with what was given to the encoder (`tools/chain_check.py`). The DAB+ audio of t
 Its last steps (`tools/audio_check.py`) make Layer II streams with `twolame`, put the PAD of the encoder in one of them, send it through the
 multiplexer and compare the sound read from ETI and EDI with what `ffmpeg` decodes (at most two steps of 16 bits apart); the silent DAB+ units go
 to `ffmpeg` through `--aac-command`. Both programs are installed on the runner only.
+
+The workflow `Receiver` puts AAC LC (`synwave-encoderd`), layer II (`twolame`), HE-AAC and HE-AAC v2 (ODR-AudioEnc) services in one ensemble and
+compares what the software receiver gives with what dablin decodes from the same super frame (difference under -60 dB, after the first
+0.1 s), the label and picture, the list, EDI from a file and
+over UDP, and standard input to standard output (`tools/receiver_check.py`). Those programs are installed or built on the runner only.
 
 No tool talks to hardware.

@@ -33,75 +33,106 @@ NO_AUDIO = "not decoded: there is no AAC decoder here (see --aac-command)"
 AAC_TIMEOUT = 300
 
 
+class DabPlusReader:
+    """The super frames of a DAB+ sub-channel, fed piece by piece as they arrive."""
+
+    def __init__(self, bitrate_kbps: int) -> None:
+        if bitrate_kbps % 8 or not 8 <= bitrate_kbps <= superframe.MAX_BITRATE:
+            raise ValueError("a DAB+ sub-channel is a multiple of 8 kbit/s from 8 to 192")
+        self.bitrate_kbps = bitrate_kbps
+        self.logical = 3 * bitrate_kbps
+        self.issues, self.pads = Issues(), PadDecoder()
+        self.counts = {"superframes": 0, "frames_skipped": 0, "losses_of_synchronisation": 0, "bytes_corrected": 0,
+                       "words_uncorrectable": 0, "access_units": 0, "access_unit_crc_errors": 0}
+        self.parameters: dict | None = None
+        self.buffer = bytearray()
+        self.frame = 0  # logical frames consumed
+        self.locked = False
+        self.length = 0
+
+    def feed(self, data: bytes) -> list[tuple[bytes | None, float]]:
+        """(access unit, seconds it lasts) in the order of the stream. A unit of None is sound that was lost."""
+        self.buffer += data
+        self.length += len(data)
+        logical, issues, counts, pads = self.logical, self.issues, self.counts, self.pads
+        size = logical * superframe.LOGICAL_FRAMES
+        out: list[tuple[bytes | None, float]] = []
+        while len(self.buffer) >= size:
+            block = bytearray(self.buffer[:size])
+            corrected, failed = superframe.error_correction(block)
+            frame = superframe.parse(block)
+            if frame is None:
+                if self.locked:
+                    self.locked = False
+                    counts["losses_of_synchronisation"] += 1
+                    issues.add("error", "superframe-lost", "a super frame has a wrong Fire code or header", self.frame)
+                    pads.gap()
+                counts["frames_skipped"] += 1
+                if counts["superframes"]:
+                    out.append((None, 0.024))
+                self.frame += 1
+                del self.buffer[:logical]
+                continue
+            self.locked = True
+            counts["superframes"] += 1
+            counts["bytes_corrected"] += corrected
+            counts["words_uncorrectable"] += failed
+            if corrected:
+                issues.add("warning", "reed-solomon-corrected", "wrong bytes were corrected", self.frame, corrected)
+            if failed:
+                issues.add("error", "reed-solomon-failed", "a code word has more errors than can be corrected",
+                           self.frame, failed)
+            if frame.header_problem:
+                issues.add("error", "audio-parameters", frame.header_problem, self.frame)
+            found = {"dac_rate_hz": frame.dac_rate_hz, "sbr": frame.sbr, "stereo": frame.stereo, "ps": frame.ps,
+                     "mpeg_surround": frame.mpeg_surround, "access_units_per_superframe": len(frame.units)}
+            if self.parameters is not None and found != self.parameters:
+                issues.add("warning", "audio-parameters-changed", "the audio parameters change", self.frame)
+            self.parameters = found
+            seconds = 0.12 / len(frame.units)
+            for unit, good in frame.units:
+                counts["access_units"] += 1
+                if not good:
+                    counts["access_unit_crc_errors"] += 1
+                    issues.add("error", "access-unit-crc", "the CRC of an access unit is wrong", self.frame)
+                    pads.gap()
+                    out.append((None, seconds))
+                    continue
+                out.append((unit, seconds))
+                field = data_stream_element(unit)
+                if field is not None:
+                    pads.feed(field)
+            self.frame += superframe.LOGICAL_FRAMES
+            del self.buffer[:size]
+        return out
+
+    def finish(self) -> list[dict]:
+        """The checks of the whole stream; the issues found."""
+        issues, counts = self.issues, self.counts
+        if not counts["superframes"]:
+            issues.add("error", "no-superframe", "no DAB+ super frame was found (another bit rate, or not DAB+)")
+        elif counts["frames_skipped"] and not counts["losses_of_synchronisation"]:
+            issues.add("info", "late-synchronisation", "the stream does not start with a super frame", 0,
+                       counts["frames_skipped"])
+        if self.length % self.logical:
+            issues.add("warning", "partial-frame", "the stream ends inside a logical frame")
+        for code, count in self.pads.errors.items():
+            issues.add("warning", code, "programme associated data was thrown away", None, count)
+        return list(issues.found.values())
+
+
 def decode(data: bytes, bitrate_kbps: int) -> tuple[dict, list[bytes], PadDecoder]:
     """(report, access units with a right CRC, what the PAD carried) of the bytes of a sub-channel."""
-    if bitrate_kbps % 8 or not 8 <= bitrate_kbps <= superframe.MAX_BITRATE:
-        raise ValueError("a DAB+ sub-channel is a multiple of 8 kbit/s from 8 to 192")
-    logical = 3 * bitrate_kbps
-    size = logical * superframe.LOGICAL_FRAMES
-    issues, pads, units = Issues(), PadDecoder(), []
-    counts = {"superframes": 0, "frames_skipped": 0, "losses_of_synchronisation": 0, "bytes_corrected": 0,
-              "words_uncorrectable": 0, "access_units": 0, "access_unit_crc_errors": 0}
-    parameters: dict | None = None
-    at, locked = 0, False
-    while at + size <= len(data):
-        block = bytearray(data[at:at + size])
-        corrected, failed = superframe.error_correction(block)
-        frame = superframe.parse(block)
-        if frame is None:
-            if locked:
-                locked = False
-                counts["losses_of_synchronisation"] += 1
-                issues.add("error", "superframe-lost", "a super frame has a wrong Fire code or header", at // logical)
-                pads.gap()
-            counts["frames_skipped"] += 1
-            at += logical
-            continue
-        locked = True
-        counts["superframes"] += 1
-        counts["bytes_corrected"] += corrected
-        counts["words_uncorrectable"] += failed
-        if corrected:
-            issues.add("warning", "reed-solomon-corrected", "wrong bytes were corrected", at // logical, corrected)
-        if failed:
-            issues.add("error", "reed-solomon-failed", "a code word has more errors than can be corrected", at // logical,
-                       failed)
-        if frame.header_problem:
-            issues.add("error", "audio-parameters", frame.header_problem, at // logical)
-        found = {"dac_rate_hz": frame.dac_rate_hz, "sbr": frame.sbr, "stereo": frame.stereo, "ps": frame.ps,
-                 "mpeg_surround": frame.mpeg_surround, "access_units_per_superframe": len(frame.units)}
-        if parameters is not None and found != parameters:
-            issues.add("warning", "audio-parameters-changed", "the audio parameters change", at // logical)
-        parameters = found
-        for unit, good in frame.units:
-            counts["access_units"] += 1
-            if not good:
-                counts["access_unit_crc_errors"] += 1
-                issues.add("error", "access-unit-crc", "the CRC of an access unit is wrong", at // logical)
-                pads.gap()
-                continue
-            units.append(unit)
-            field = data_stream_element(unit)
-            if field is not None:
-                pads.feed(field)
-        at += size
-    if not counts["superframes"]:
-        issues.add("error", "no-superframe", "no DAB+ super frame was found (another bit rate, or not DAB+)")
-    elif counts["frames_skipped"] and not counts["losses_of_synchronisation"]:
-        issues.add("info", "late-synchronisation", "the stream does not start with a super frame", 0,
-                   counts["frames_skipped"])
-    if len(data) % logical:
-        issues.add("warning", "partial-frame", "the stream ends inside a logical frame")
-    for code, count in pads.errors.items():
-        issues.add("warning", code, "programme associated data was thrown away", None, count)
-    found_issues = list(issues.found.values())
+    reader = DabPlusReader(bitrate_kbps)
+    units = [unit for unit, _ in reader.feed(data) if unit is not None]
+    found_issues = reader.finish()
     errors = sum(1 for issue in found_issues if issue["severity"] == "error")
     warnings = sum(1 for issue in found_issues if issue["severity"] == "warning")
     report = {"result": "FAIL" if errors else "PASS", "errors": errors, "warnings": warnings, "issues": found_issues,
               "codec": "dab+", "bitrate_kbps": bitrate_kbps,
-              "audio": {"decoded": False, "reason": NO_AUDIO, **(parameters or {})}, "counts": counts,
-              "pad": pad_report(pads)}
-    return report, units, pads
+              "audio": {"decoded": False, "reason": NO_AUDIO, **(reader.parameters or {})}, "counts": reader.counts,
+              "pad": pad_report(reader.pads)}
+    return report, units, reader.pads
 
 
 def pad_report(pads: PadDecoder) -> dict:

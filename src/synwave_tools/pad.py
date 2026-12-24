@@ -8,8 +8,8 @@ its DL Plus command (ETSI TS 102 980) and the MOT slideshow (ETSI EN 301 234 in 
 """
 from __future__ import annotations
 
+from synwave_tools import charset as charsets
 from synwave_tools.crc import crc16
-from synwave_tools.fic import _text
 
 SUB_FIELD_SIZES = (4, 6, 8, 12, 16, 24, 32, 48)
 LENGTH_INDICATOR, DLS_START, DLS_MORE, MOT_START, MOT_MORE = 1, 2, 3, 12, 13
@@ -185,12 +185,7 @@ class PadDecoder:
         if self._segment_end is None or any(i not in self._segments for i in range(self._segment_end + 1)):
             return
         raw = b"".join(self._segments[i] for i in range(self._segment_end + 1))
-        if self._charset == 15:
-            label = raw.decode("utf-8", "replace")
-        elif self._charset == 6:
-            label = raw.decode("utf-16-be", "replace")
-        else:
-            label = _text(raw, self._charset)
+        label = charsets.decode(raw, self._charset)
         entry = {"text": label, "charset": self._charset, "toggle": toggle, "tags": [], "item_toggle": None,
                  "item_running": None}
         last = self.labels[-1] if self.labels else None

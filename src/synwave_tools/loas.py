@@ -14,6 +14,24 @@ AAC_LC, SBR, PS = 2, 5, 29
 MAX_ELEMENT = 0x1FFF
 
 
+def audio_specific_config(dac_rate_hz: int, sbr: bool, stereo: bool) -> bytes:
+    """The AudioSpecificConfig of a DAB+ programme for a decoder library: AAC LC with frames of 960 samples, SBR said
+    explicitly. Parametric stereo is left to the decoder to find in the stream."""
+    value, bits = 0, 0
+    for number, width in _settings(dac_rate_hz, sbr, stereo, False):
+        value, bits = value << width | number, bits + width
+    return (value << -bits % 8).to_bytes((bits + 7) // 8, "big")
+
+
+def _settings(dac_rate_hz: int, sbr: bool, stereo: bool, ps: bool) -> list[tuple[int, int]]:
+    """(number, width) of the fields of an AudioSpecificConfig."""
+    core = dac_rate_hz // 2 if sbr else dac_rate_hz
+    out = [(PS if ps else SBR if sbr else AAC_LC, 5), (_INDEX[core], 4), (2 if stereo else 1, 4)]
+    if sbr:
+        out += [(_INDEX[dac_rate_hz], 4), (AAC_LC, 5)]
+    return out + [(1, 1), (0, 2)]  # frames of 960 samples; no core coder, no extension
+
+
 def stream(units: list[bytes], dac_rate_hz: int, sbr: bool, stereo: bool, ps: bool) -> bytes:
     """One LOAS frame for each access unit, with the settings of the super frame repeated in every one."""
     value, bits = 0, 0
@@ -26,15 +44,8 @@ def stream(units: list[bytes], dac_rate_hz: int, sbr: bool, stereo: bool, ps: bo
     put(0, 1)  # audioMuxVersion
     put(1, 1)  # all streams in the same time frame
     put(0, 6 + 4 + 3)  # one sub-frame, one programme, one layer
-    core = dac_rate_hz // 2 if sbr else dac_rate_hz
-    put(PS if ps else SBR if sbr else AAC_LC, 5)
-    put(_INDEX[core], 4)
-    put(2 if stereo else 1, 4)
-    if sbr:
-        put(_INDEX[dac_rate_hz], 4)
-        put(AAC_LC, 5)
-    put(1, 1)  # frames of 960 samples
-    put(0, 2)  # no core coder, no extension
+    for number, width in _settings(dac_rate_hz, sbr, stereo, ps):
+        put(number, width)
     put(0, 3)  # frame length type 0
     put(0xFF, 8)  # buffer fullness: variable rate
     put(0, 2)  # no other data, no CRC

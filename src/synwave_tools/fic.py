@@ -36,14 +36,6 @@ def eep_capacity_units(bitrate_kbps: int, option: int, level: int) -> int | None
     return bitrate_kbps // step * units[level - 1]
 
 
-def _text(raw: bytes, charset: int) -> str:
-    """Dynamic labels as the audio reader shows them: ASCII as it is, any other code as a replacement mark."""
-    raw = raw.rstrip(b"\x00")
-    if charset == 15:
-        return raw.decode("utf-8", "replace").rstrip()
-    return "".join(chr(b) if 0x20 <= b <= 0x7E else "\ufffd" for b in raw).rstrip()
-
-
 class Ensemble:
     """What the FIBs seen so far say. `problems` lists (code, message) of the last FIB fed."""
 
