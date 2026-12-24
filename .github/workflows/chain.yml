@@ -1,0 +1,54 @@
+# =============================================================================
+# SYNWAVE - Chain from the encoder to the DAB+ reader, compared byte by byte
+# Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+# GPL-3.0-or-later - see LICENSE
+# =============================================================================
+
+# Builds synwave-encoderd and synwave-muxd from the public repositories, puts the output of the first into the second and
+# reads the ETI and EDI files back. Simulated data (silent audio with programme associated data), no radio.
+
+name: Chain
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: chain-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+jobs:
+  chain:
+    name: Encoder, multiplexer, analyzers and reader
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.11"
+      - name: Build the encoder and the multiplexer
+        run: |
+          for name in ENCODER MUX; do
+            git clone --quiet --depth 1 "https://github.com/JuanenRac/SYNWAVE-$name.git" "$RUNNER_TEMP/$name"
+            cmake -S "$RUNNER_TEMP/$name" -B "$RUNNER_TEMP/$name-build" -DCMAKE_BUILD_TYPE=Release
+          done
+          cmake --build "$RUNNER_TEMP/ENCODER-build" --target synwave-encoderd
+          cmake --build "$RUNNER_TEMP/MUX-build" --target synwave-muxd
+      - name: Run the chain and compare
+        run: |
+          work="$RUNNER_TEMP/chain"
+          python tools/chain_check.py prepare "$work"
+          cp "$RUNNER_TEMP/MUX/docs/examples/multiplex.conf" "$work/"
+          "$RUNNER_TEMP/ENCODER-build/synwave-encoderd" --config "$work/encoderd.conf"
+          "$RUNNER_TEMP/ENCODER-build/synwave-encoderd" --config "$work/short.conf"
+          "$RUNNER_TEMP/MUX-build/synwave-muxd" --config "$work/muxd.conf"
+          python tools/chain_check.py verify "$work"

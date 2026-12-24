@@ -17,6 +17,11 @@ All notable changes to this project are documented here.
   lost, repeated and late packets and time stamps; from a file or from UDP datagrams.
 - Workflow `MUX output`: builds `synwave-muxd` of SYNWAVE-MUX and reads its ETI file, EDI file and EDI over UDP with the analyzers (simulated data).
 - Tests of both analyzers with invented multiplexes, damaged and random input.
+- DAB+ reader (`python -m synwave_tools.decoder`): audio super frames with Reed-Solomon correction, Fire code, header and access unit CRCs, the
+  dynamic label with DL Plus and the MOT slideshow, written to files, with a text and a JSON report. Audio is not decoded: that needs the tables of
+  the ISO audio standards.
+- EDI analyzer: `--extract` writes the bytes of one sub-channel, as the ETI analyzer does.
+- Workflow `Chain`: encoder, multiplexer, ETI and EDI, analyzers and DAB+ reader, compared byte by byte (simulated data).
 
 - README (eight languages): the quick facts give the number of automated tests. The list of repositories includes SYNWAVE-IOS.
 

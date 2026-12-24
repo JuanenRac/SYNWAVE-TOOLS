@@ -5,7 +5,7 @@
 # =============================================================================
 """Analyzer of EDI streams: AF packets and PFT fragments (ETSI TS 102 821) with DETI items (ETSI TS 102 693).
 
-    python -m synwave_tools.edi stream.edi [--json] [--strict]
+    python -m synwave_tools.edi stream.edi [--json] [--strict] [--extract SUBCHANNEL FILE]
     python -m synwave_tools.edi --listen 127.0.0.1:12000 --datagrams 500 [--timeout 5]
 
 A file holds AF packets and PFT fragments one after another. With --listen the datagrams of a UDP sender are taken.
@@ -16,6 +16,7 @@ from __future__ import annotations
 import argparse
 import socket
 import sys
+from contextlib import nullcontext
 
 from synwave_tools import reed_solomon
 from synwave_tools.crc import crc16
@@ -151,7 +152,9 @@ def assemble(packet: dict) -> tuple[bytes, bool] | None:
 class Analyzer:
     """Takes packets and fragments in the order they arrive; `report()` at the end."""
 
-    def __init__(self) -> None:
+    def __init__(self, extract: int | None = None, out=None) -> None:
+        """The bytes of one sub-channel go to `out` when `extract` names it."""
+        self.extract, self.out = extract, out
         self.checker = Checker()
         self.issues = self.checker.issues
         self.pending: dict[int, dict] = {}
@@ -189,6 +192,10 @@ class Analyzer:
         frame = read_frame(payload)
         if frame is not None:
             self.checker.feed(frame)
+            if self.out is not None:
+                for stream in frame.streams:
+                    if stream.scid == self.extract:
+                        self.out.write(stream.data)
 
     def _fragment(self, fragment: dict) -> None:
         self.counts["pft_fragments"] += 1
@@ -289,21 +296,25 @@ def main(arguments: list[str] | None = None) -> int:
     parser.add_argument("--timeout", type=float, default=5.0, help="seconds of silence that end --listen")
     parser.add_argument("--json", action="store_true", help="machine readable report")
     parser.add_argument("--strict", action="store_true", help="warnings also give exit code 1")
+    parser.add_argument("--extract", nargs=2, metavar=("SUBCHANNEL", "FILE"), help="write the bytes of one sub-channel")
     options = parser.parse_args(arguments)
     if (options.stream is None) == (options.listen is None):
         parser.error("give a file or --listen")
-    analyzer = Analyzer()
     try:
-        if options.listen:
-            listen(analyzer, options.listen, options.datagrams, options.timeout)
-        else:
-            with open(options.stream, "rb") as source:
-                for piece in split(source.read()):
-                    analyzer.feed(piece)
+        ident = int(options.extract[0]) if options.extract else None
+        with open(options.extract[1], "wb") if options.extract else nullcontext() as out:
+            analyzer = Analyzer(ident, out)
+            if options.listen:
+                listen(analyzer, options.listen, options.datagrams, options.timeout)
+            else:
+                with open(options.stream, "rb") as source:
+                    for piece in split(source.read()):
+                        analyzer.feed(piece)
+            report = analyzer.report()  # closes the PFT packets still waiting, which may write more
     except (OSError, ValueError) as error:
         print(f"EDI=ERROR {error}")
         return 2
-    return finish(analyzer.report(), options.json, options.strict)
+    return finish(report, options.json, options.strict)
 
 
 if __name__ == "__main__":
