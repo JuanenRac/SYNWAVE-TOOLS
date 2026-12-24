@@ -41,7 +41,7 @@ FIG information not seen yet is only a note.
 ## EDI analyzer
 
 ```bash
-python -m synwave_tools.edi stream.edi [--json] [--strict]
+python -m synwave_tools.edi stream.edi [--json] [--strict] [--extract 5 subchannel.bin]
 python -m synwave_tools.edi --listen 127.0.0.1:12000 --datagrams 500 [--timeout 5]
 ```
 
@@ -51,6 +51,25 @@ warning). Wrong bytes at unknown places are reported, not corrected. Only the DE
 
 Both analyzers were written from the ETSI specifications (ETS 300 799, EN 300 401, TS 102 821, TS 102 693). They have only met streams made by
 SYNWAVE and by their own tests: they are not a conformance certificate, and they say nothing about radio signals or hardware.
+
+## DAB+ reader
+
+```bash
+python -m synwave_tools.decoder stream.eti --subchannel 1 [--out DIR] [--json] [--strict]
+python -m synwave_tools.decoder subchannel.bin --bitrate 64 [--out DIR] [--json] [--strict]
+```
+
+Reads one DAB+ sub-channel, from an ETI(NI) stream or from the bytes written by `--extract` of either analyzer. It finds the audio super frames,
+corrects them with their Reed-Solomon code (up to five wrong bytes in each code word), checks the Fire code, the header and the CRC of every access
+unit, and reads the programme associated data: the dynamic label (DLS) with its DL Plus tags and the MOT slideshow. With `--out` it writes
+`access_units.bin` (each access unit after its length in two bytes), `dls.txt`, the pictures and `report.json`. Exit codes as for the analyzers.
+
+**It does not decode audio.** AAC (DAB+) needs the tables of ISO/IEC 14496-3 and MPEG layer II (DAB) those of ISO/IEC 11172-3, which are not part
+of this repository, so no sound and no WAV file come out and DAB sub-channels are not read. Other limits: MOT in header mode only (no directory
+mode), one X-PAD programme per sub-channel, EBU Latin labels are shown only for the characters it shares with ASCII, and only the DL Plus content
+types for title and artist have names (the others are shown by number).
+
+Written from ETSI TS 102 563, EN 300 401, TS 102 980, EN 301 234 and TS 101 499. It has only met streams made by SYNWAVE and by its own tests.
 
 ## Log check
 
