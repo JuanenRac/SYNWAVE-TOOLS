@@ -31,7 +31,8 @@ def eti_frame(frame: Frame, padded: bool = True) -> bytes:
         header += (part.tpl << 10 | len(part.data) // 8).to_bytes(2, "big")
     header += (0xFFFF if frame.mnsc is None else frame.mnsc).to_bytes(2, "big")
     stamp = NULL_TSTA if frame.tsta is None else frame.tsta
-    out = bytes([frame.stat]) + FSYNC[count % 2].to_bytes(3, "big") + header + crc16(header).to_bytes(2, "big")
+    sync = frame.sync if frame.sync in FSYNC else FSYNC[count % 2]
+    out = bytes([frame.stat]) + sync.to_bytes(3, "big") + header + crc16(header).to_bytes(2, "big")
     out += stream + crc16(stream).to_bytes(2, "big") + b"\xff\xff" + b"\xff" + stamp.to_bytes(3, "big")
     if len(out) > FRAME_BYTES:
         raise ValueError("the data of this frame does not fit in an ETI frame")

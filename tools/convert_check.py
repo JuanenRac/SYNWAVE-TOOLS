@@ -93,7 +93,7 @@ def main() -> int:
         print("CONVERT_CHECK=FAIL odr-dabmux wrote nothing")
         return 1
     theirs = logical(folder / "ref.eti")
-    expect("odr-dabmux made the ensemble", len(theirs) == FRAMES and len(datagrams) > FRAMES,
+    expect("odr-dabmux made the ensemble", len(theirs) >= FRAMES and len(datagrams) > FRAMES,
            f"({len(theirs)} frames, {len(datagrams)} EDI datagrams)")
 
     # Their containers, read and written again
@@ -117,21 +117,22 @@ def main() -> int:
         done = ours(folder, "their.edi", "from-edi.eti")
         expect(f"their EDI with PFT, {name}: to ETI without errors", done.returncode == 0)
         got = logical(folder / "from-edi.eti")
-        expect(f"their EDI with PFT, {name}: the frames of their ETI", got == theirs,
-               f"({sum(x == y for x, y in zip(got, theirs))} of {len(theirs)} equal)")
+        at = theirs.index(got[0]) if got and got[0] in theirs else 0  # its two outputs need not end together
+        expect(f"their EDI with PFT, {name}: the frames of their ETI", len(got) >= FRAMES and got == theirs[at:at + len(got)],
+               f"({sum(x == y for x, y in zip(got, theirs[at:]))} of {len(got)} equal, from frame {at} of {len(theirs)})")
 
     # dablin reads the EDI written here
     done = ours(folder, "ref.eti", "our.edi")
     expect("ETI to EDI", done.returncode == 0)
     sounds = []
     for kind, name in (("eti", "ref.eti"), ("edi", "our.edi")):
-        run = subprocess.run(["dablin", "-f", kind, "-s", "0x4002", "-p", name], cwd=folder, capture_output=True,
+        run = subprocess.run(["dablin", "-f", kind, "-r", "5", "-p", name], cwd=folder, capture_output=True,
                              timeout=120)
         sounds.append(run.stdout)
         if not run.stdout:
-            print(run.stderr.decode(errors="replace")[-2000:])
+            print(run.returncode, run.stderr.decode(errors="replace")[-4000:])
     expect("dablin gives the same sound from our EDI as from their ETI",
-           len(sounds[0]) > 48000 * 8 and sounds[0] == sounds[1], f"({len(sounds[0])} and {len(sounds[1])} bytes)")
+           len(sounds[0]) > 48000 * 8 * 5 and sounds[0] == sounds[1], f"({len(sounds[0])} and {len(sounds[1])} bytes)")
 
     # odr-dabmod reads the EDI with PFT written here, over UDP
     iq = {}
@@ -161,13 +162,19 @@ def main() -> int:
            len(middle) == 10 * frame and middle in iq["edi"], f"({len(iq['eti'])} and {len(iq['edi'])} bytes of I/Q)")
 
     # Recording from the network and playing back with the rhythm of the multiplex
-    listener = subprocess.Popen([sys.executable, "-m", "synwave_tools.convert", "udp://127.0.0.1:12200", "record.eti",
+    listener = subprocess.Popen([sys.executable, "-m", "synwave_tools.convert", "udp://127.0.0.1:12200", "record.edi",
                                  "--timeout", "4"], cwd=folder, env={"PYTHONPATH": str(ROOT / "src")})
     subprocess.run(["sleep", "2"], check=True)
     started = time.monotonic()
     ours(folder, "ref.eti", "udp://127.0.0.1:12200", "--to", "edi-pft")
     took = time.monotonic() - started
-    expect("record from UDP", listener.wait(60) == 0 and logical(folder / "record.eti") == theirs)
+    code = listener.wait(60)
+    got = logical(folder / "record.edi")
+    source = transport.open_source(str(folder / "record.edi"))
+    counts = [frame.count for frame, _ in convert.read(source)]
+    source.close()
+    print("count jumps:", [(i, a, b) for i, (a, b) in enumerate(zip(counts, counts[1:])) if b != (a + 1) % 5000][:10])
+    expect("record from UDP", code == 0 and got == theirs, f"(exit {code}, {len(got)} frames)")
     expect("playback keeps 24 ms per frame", FRAMES * 0.024 - 0.1 < took < FRAMES * 0.024 + 2,
            f"({took:.2f} s for {FRAMES * 0.024:.2f} s of stream)")
     print("\n".join(rows))
