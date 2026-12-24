@@ -1,0 +1,56 @@
+# =============================================================================
+# SYNWAVE - Stream converter against other programs
+# Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+# GPL-3.0-or-later - see LICENSE
+# =============================================================================
+
+# odr-dabmux of the distribution writes one ensemble as ETI and as EDI with PFT; synwave_tools.convert reads, converts,
+# records and replays it, and dablin and odr-dabmod read what it writes. Those programs are installed on the runner only:
+# nothing of them is part of this repository. Simulated data, no radio.
+
+name: Convert
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: convert-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+jobs:
+  compare:
+    name: Convert streams of another multiplexer
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.11"
+      - name: Install the test programs
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends odr-dabmux odr-dabmod dablin twolame ffmpeg
+      - name: Make the sources and compare
+        run: |
+          work="$RUNNER_TEMP/convert"
+          mkdir -p "$work"
+          cd "$work"
+          head -c 3000000 /dev/zero > zero.dabp
+          head -c 1000000 /dev/zero > zero.packet
+          ffmpeg -loglevel error -f lavfi -i sine=frequency=1000:sample_rate=48000 -t 10 -ac 2 tone.wav
+          twolame --bitrate 128 tone.wav tone.mp2
+          status=0
+          python "$GITHUB_WORKSPACE/tools/convert_check.py" "$work" || status=1
+          cat summary.md >> "$GITHUB_STEP_SUMMARY" || true
+          exit $status

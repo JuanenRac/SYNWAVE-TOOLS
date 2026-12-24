@@ -4,6 +4,13 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- Stream converter (`python -m synwave_tools.convert`): receives, converts, cuts, records and replays multiplex streams. ETI(NI) raw, streamed
+  and framed, and EDI as AF packets or PFT fragments with Reed-Solomon protection, from and to files, standard input and output, UDP (also
+  multicast), TCP as client or server and a WebSocket server; playback keeps 24 ms per frame and can loop. A server without a host listens on
+  127.0.0.1 only; nothing is sent unless an output is given.
+- EDI finder (`python -m synwave_tools.discover`): looks for EDI servers (TCP) at the local addresses and ports given and names their ensembles
+  and services.
+- Workflow `Convert`: streams of odr-dabmux are converted and compared, and dablin and odr-dabmod read what the converter writes (simulated data).
 - Software receiver and audio reader: DAB (layer II) sound is decoded several times faster when the system has NumPy (`python3-numpy`), with the
   same samples; without NumPy they work as before. Workflow `Receiver` measures it on arm64.
 - Software receiver (`python -m synwave_tools.receiver`) for ETI(NI) and EDI streams, no radio: list of services, choice by name, identifier or

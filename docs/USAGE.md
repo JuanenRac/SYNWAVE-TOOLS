@@ -83,6 +83,47 @@ identification 0/11, emergency warning 0/15, FIG types 5 and 6) is counted and s
 The workflow `Reference compare` runs it and [etisnoop](https://github.com/Opendigitalradio/etisnoop) on the same files and compares the values both
 name, FIG by FIG. etisnoop is built on the runner from its own repository; nothing of it is part of this one.
 
+## Stream converter
+
+```bash
+python -m synwave_tools.convert stream.eti stream.edi                              # ETI to EDI
+python -m synwave_tools.convert udp://:12000 record.eti --seconds 60               # record EDI from the network
+python -m synwave_tools.convert record.eti udp://192.168.1.20:12000 --to edi-pft   # play it back, 24 ms per frame
+python -m synwave_tools.convert tcp://192.168.1.10:9200 cut.edi --skip 100 --frames 500
+python -m synwave_tools.convert udp://239.1.2.3:12000 tcp-listen://0.0.0.0:9200    # UDP multicast to TCP clients
+python -m synwave_tools.convert stream.edi - --to eti | some-program               # standard output
+```
+
+Input and output are a file, `-`, `udp://HOST:PORT`, `tcp://HOST:PORT`, `tcp-listen://[HOST]:PORT` or, as output only, `ws-listen://[HOST]:PORT`
+(each AF packet or frame as one binary WebSocket message; a browser page of another host is refused). Without a host it is `127.0.0.1`: to serve
+other computers name the address, and remember that these servers have no password. The kind of input is taken from its first bytes; the output is
+`--to eti` (raw, 6144 bytes per frame), `eti-streamed`, `eti-framed` (a file only), `edi` (AF packets) or `edi-pft` (PFT fragments; `--fec N` of
+them may be lost, `--fragment` their size).
+
+| Option | Effect |
+|---|---|
+| `--skip N`, `--start S` | leaves out the first frames or seconds |
+| `--frames N`, `--seconds S` | stops after that much |
+| `--realtime`, `--no-realtime` | 24 ms per frame; the default when a file goes to the network |
+| `--loop` | starts a file again at its end (the counters of the stream jump there) |
+| `--time-now` | ETI to EDI: the whole seconds of the time stamps from the clock of this computer |
+| `--wait-client` | with a server output, waits for the first client |
+| `--timeout S` | silence that ends a network input (0: never) |
+
+EDI that goes to EDI keeps every TAG item as it came. ETI carries only the fraction of a second of a time stamp: written as EDI without `--time-now`
+the seconds count from 0, which is not the time of day. Frames that cannot be read are reported and left out. Exit code 0 without errors in the
+input, 1 with them or when no frame was written, 2 when it cannot be done. ETI in its G.704 (NA) form, EDI or ETI over MPEG-TS and ZeroMQ are not
+read or written.
+
+## Finding EDI servers
+
+```bash
+python -m synwave_tools.discover 192.168.1.10-20:12000-12003 [--json]
+```
+
+Connects by TCP to each address and port given, at most 1024, and only to private, loopback and link local addresses, and names the ensemble and the
+services of those that send EDI. It runs only when you run it.
+
 ## Audio reader
 
 ```bash

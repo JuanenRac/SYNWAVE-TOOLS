@@ -88,6 +88,7 @@ def read_frame(payload: bytes) -> Frame | None:
         raise PacketError("deti", "the DETI item has a wrong count or length")
     frame = Frame(count=high * 250 + low, count_modulus=5000, frame_phase=(value[3] >> 3) & 0x07, mode_id=mode_id,
                   stat=value[2], fic=b"")
+    frame.mnsc = value[4] << 8 | value[5]
     at = 6
     if stamped:
         frame.utco = value[at]
@@ -160,6 +161,7 @@ class Analyzer:
     def __init__(self, extract: int | None = None, out=None, checker: Checker | None = None, on_frame=None) -> None:
         """The bytes of one sub-channel go to `out` when `extract` names it. `on_frame` gets every logical frame."""
         self.extract, self.out, self.on_frame = extract, out, on_frame
+        self.on_packet = None  # set it to get the TAG packet of every logical frame, with the frame
         self.checker = checker or Checker()
         self.issues = self.checker.issues
         self.pending: dict[int, dict] = {}
@@ -195,6 +197,8 @@ class Analyzer:
                 self.checker.gap()
         self.sequence = sequence
         frame = read_frame(payload)
+        if frame is not None and self.on_packet is not None:
+            self.on_packet(payload, frame)
         if frame is not None:
             self.checker.feed(frame)
             if self.on_frame is not None:
