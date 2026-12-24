@@ -36,7 +36,8 @@ class Frame:
     tsta: int | None = None
     seconds: int | None = None    # seconds since 2000 (EDI only)
     utco: int = 0
-    mnsc: int | None = None       # multiplex network signalling channel (ETI only)
+    mnsc: int | None = None       # multiplex network signalling channel
+    sync: int | None = None       # synchronisation word it had (ETI only)
 
 
 class Issues:

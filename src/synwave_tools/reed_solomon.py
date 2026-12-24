@@ -30,6 +30,27 @@ def _mul(a: int, b: int) -> int:
     return 0 if a == 0 or b == 0 else _EXP[_LOG[a] + _LOG[b]]
 
 
+def _feedback() -> tuple[int, ...]:
+    """For every feedback byte of the encoder, what it adds to the 48 parity bytes, as one number."""
+    generator = [1]  # product of (x + alpha^j), highest power first
+    for j in range(1, PARITY + 1):
+        generator = [a ^ _mul(b, _EXP[j]) for a, b in zip(generator + [0], [0] + generator)]
+    return tuple(int.from_bytes(bytes(_mul(f, g) for g in generator[1:]), "big") for f in range(256))
+
+
+_FEEDBACK = _feedback()
+
+
+def parity(data: bytes) -> bytes:
+    """The 48 parity bytes of a shortened chunk of at most 207 data bytes."""
+    if not 1 <= len(data) <= DATA:
+        raise ValueError("a Reed-Solomon chunk holds 1 to 207 bytes")
+    register, keep, top = 0, (1 << 8 * PARITY) - 1, 8 * (PARITY - 1)
+    for byte in bytes(data) + bytes(DATA - len(data)):
+        register = ((register << 8) & keep) ^ _FEEDBACK[(register >> top) ^ byte]
+    return register.to_bytes(PARITY, "big")
+
+
 def _word(chunk: bytes, k: int) -> bytes:
     """The full code word of a shortened chunk: k data bytes, zeros that are not sent, the parity."""
     return bytes(chunk[:k]) + bytes(DATA - k) + bytes(chunk[k:])

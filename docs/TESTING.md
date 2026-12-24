@@ -13,6 +13,7 @@ build-test.bat       # Windows
 | `test_decoder.py` | DAB+ reader: Reed-Solomon, damaged super frames, labels, DL Plus and slideshow, built by `dabplus_samples.py`; random input |
 | `test_audio.py` | DAB sound against a plain coder in `mp2_samples.py`, label and slideshow in layer II frames, LOAS framing, the external AAC command |
 | `test_receiver.py` | software receiver: list, choice, sound, level meter, missing frames, EDI, standard output (no AAC decoder: a stand-in) |
+| `test_convert.py` | stream converter: every format and back, PFT with lost fragments, cuts, rhythm, UDP, TCP, WebSocket, EDI finder |
 | `test_records.py` | check of record files |
 | `test_inspector.py` | every FIG the inspector decodes (`fig_samples.py`), cut and random input, containers, FIC dump, EDI over TCP |
 
@@ -34,5 +35,9 @@ The workflow `Receiver` puts AAC LC (`synwave-encoderd`), layer II (`twolame`), 
 compares what the software receiver gives with what dablin decodes from the same super frame (difference under -60 dB, after the first
 0.1 s), the label and picture, the list, EDI from a file and
 over UDP, and standard input to standard output (`tools/receiver_check.py`). Those programs are installed or built on the runner only.
+
+The workflow `Convert` lets `odr-dabmux` write one ensemble as raw, streamed and framed ETI and as EDI with PFT over UDP, and checks that the
+converter reads all four, writes their containers, restores their EDI with fragments lost, and records and plays it back at 24 ms per frame; dablin
+and `odr-dabmod` read the EDI it writes (`tools/convert_check.py`). Those programs are installed on the runner only.
 
 No tool talks to hardware.

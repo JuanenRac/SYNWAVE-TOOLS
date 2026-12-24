@@ -69,7 +69,7 @@ def read_frame(data: bytes, tolerant: bool = False) -> tuple[Frame, list[tuple[s
         notes.append(("warning", "padding", "the bytes after the time stamp are not all 0x55"))
     frame = Frame(count=data[4], count_modulus=250, frame_phase=data[6] >> 5, mode_id=mode_id, stat=data[0],
                   fic=bytes(data[start:start + fic_size]), tsta=None if tsta == NULL_TSTA else tsta,
-                  mnsc=int.from_bytes(data[header_end:header_end + 2], "big"))
+                  mnsc=int.from_bytes(data[header_end:header_end + 2], "big"), sync=int.from_bytes(data[1:4], "big"))
     at = start + fic_size
     for scid, sad, tpl, length in layout:
         frame.streams.append(Stream(scid, sad, tpl, bytes(data[at:at + length])))
