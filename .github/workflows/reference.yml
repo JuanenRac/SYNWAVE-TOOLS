@@ -1,0 +1,100 @@
+# =============================================================================
+# SYNWAVE - Inspector compared with another analyzer
+# Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+# GPL-3.0-or-later - see LICENSE
+# =============================================================================
+
+# Runs the inspector and etisnoop (built from its own repository, on the runner only) on the same ETI files and compares
+# what both read, FIG by FIG. The files come from synwave-muxd, from odr-dabmux of the distribution and from the invented
+# ensemble of tests/fig_samples.py. Nothing of those programs is part of this repository. Simulated data, no radio.
+
+name: Reference compare
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: reference-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+jobs:
+  compare:
+    name: Inspector and etisnoop on the same streams
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.11"
+      - name: Build the reference analyzer and our multiplexer
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends build-essential automake autoconf libtool pkg-config libfaad-dev odr-dabmux twolame ffmpeg
+          git clone --quiet https://github.com/Opendigitalradio/etisnoop.git "$RUNNER_TEMP/etisnoop"
+          cd "$RUNNER_TEMP/etisnoop"
+          git checkout --quiet 8a5763bbc35cce7de698cfeac13ef3e2d9f63ae2
+          ./bootstrap.sh > build.log 2>&1 && ./configure >> build.log 2>&1 && make -j4 >> build.log 2>&1 || { tail -50 build.log; exit 1; }
+          git clone --quiet --depth 1 https://github.com/JuanenRac/SYNWAVE-MUX.git "$RUNNER_TEMP/mux"
+          cmake -S "$RUNNER_TEMP/mux" -B "$RUNNER_TEMP/mux-build" -DCMAKE_BUILD_TYPE=Release
+          cmake --build "$RUNNER_TEMP/mux-build" --target synwave-muxd
+      - name: Make the streams
+        env:
+          PYTHONPATH: src:tests
+        run: |
+          work="$RUNNER_TEMP/compare"
+          mkdir -p "$work"
+          python - "$work" <<'PY'
+          import sys, fig_samples as s
+          items = s.every_fig()
+          open(sys.argv[1] + "/every.eti", "wb").write(s.stream(items, s.cycle(items) * 3))
+          items = s.charset_figs()
+          open(sys.argv[1] + "/charset.eti", "wb").write(s.stream(items, s.cycle(items) * 2))
+          PY
+          cp "$RUNNER_TEMP/mux/docs/examples/multiplex.conf" tools/reference.mux "$work/"
+          cd "$work"
+          printf 'multiplex_file = multiplex.conf\neti_file = synwave.eti\nmax_frames = 250\ntime_stamps = on\n' > muxd.conf
+          "$RUNNER_TEMP/mux-build/synwave-muxd" --config muxd.conf
+          head -c 3000000 /dev/zero > zero.dabp
+          head -c 1000000 /dev/zero > zero.packet
+          ffmpeg -loglevel error -f lavfi -i sine=frequency=1000:sample_rate=48000 -t 8 -ac 2 tone.wav
+          twolame --bitrate 128 tone.wav tone.mp2
+          timeout 60 odr-dabmux reference.mux > mux.log 2>&1 || { tail -40 mux.log; exit 1; }
+          for kind in framed streamed; do
+            sed "s|file://ref.eti?type=raw|file://ref-$kind.eti?type=$kind|" reference.mux > $kind.mux
+            timeout 60 odr-dabmux $kind.mux > mux.log 2>&1 || { tail -40 mux.log; exit 1; }
+          done
+      - name: Read them with both and compare
+        env:
+          PYTHONPATH: src
+        run: |
+          work="$RUNNER_TEMP/compare"
+          snoop="$RUNNER_TEMP/etisnoop/etisnoop"
+          status=0
+          for name in synwave ref every; do
+            echo "== $name"
+            "$snoop" -i "$work/$name.eti" > "$work/$name.txt" 2> "$work/$name.err" || echo "the reference analyzer ended with $?"
+            python -m synwave_tools.inspector "$work/$name.eti" --json --figs > "$work/$name.json" || echo "the inspector found errors"
+            python tools/inspect_compare.py "$work/$name.json" "$work/$name.txt" || status=1
+          done
+          echo "== character set"
+          "$snoop" -i "$work/charset.eti" > "$work/charset.txt" 2> "$work/charset.err" || echo "the reference analyzer ended with $?"
+          head -c 600 "$work/charset.err"
+          python -m synwave_tools.inspector "$work/charset.eti" --json --figs > "$work/charset.json" || true
+          python tools/inspect_compare.py "$work/charset.json" "$work/charset.txt" || status=1
+          echo "== containers"
+          for kind in framed streamed; do
+            python -m synwave_tools.inspector "$work/ref-$kind.eti" > "$work/$kind.txt" || status=1
+            grep -E '^(container|frames|ETI=)' "$work/$kind.txt"
+            grep -q "^container: $kind" "$work/$kind.txt" || status=1
+          done
+          exit $status

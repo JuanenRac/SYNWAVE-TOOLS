@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
-from synwave_tools.fic import CAPACITY_UNITS, FIB_BYTES, Ensemble, eep_capacity_units
+from synwave_tools.fic import CAPACITY_UNITS, FIB_BYTES, UEP_TABLE, Ensemble, eep_capacity_units
 
 TICKS_PER_SECOND = 16_384_000      # unit of the time stamps
 TICKS_PER_FRAME = TICKS_PER_SECOND * 24 // 1000
@@ -36,6 +36,7 @@ class Frame:
     tsta: int | None = None
     seconds: int | None = None    # seconds since 2000 (EDI only)
     utco: int = 0
+    mnsc: int | None = None       # multiplex network signalling channel (ETI only)
 
 
 class Issues:
@@ -175,6 +176,8 @@ class Checker:
                 row["fig"] = info
                 if info["form"] == "long":
                     used.append((info["start"], info["size"], ident))
+                elif not info["table_switch"]:
+                    used.append((info["start"], UEP_TABLE[info["table_index"]][2], ident))
             if stream is not None and info is not None:
                 self._compare(ident, row, info)
             table.append(row)
@@ -202,7 +205,14 @@ class Checker:
         if info["start"] != row["start"]:
             add("error", "start-address", f"sub-channel {ident}: FIG 0/1 and the frame give different start addresses")
         if info["form"] != "long":
-            return  # unequal error protection: the size table is not checked
+            if info["table_switch"]:
+                return  # no table is defined for this switch
+            bitrate, level, _ = UEP_TABLE[info["table_index"]]
+            if bitrate != row["bitrate_kbps"]:
+                add("error", "sub-channel-size", f"sub-channel {ident}: the size in FIG 0/1 does not match the bytes per frame")
+            if row["tpl"] != 0x10 | (level - 1):
+                add("error", "protection", f"sub-channel {ident}: the protection of the frame and of FIG 0/1 differ")
+            return
         units = eep_capacity_units(row["bitrate_kbps"], info["option"], info["level"])
         if units != info["size"]:
             add("error", "sub-channel-size", f"sub-channel {ident}: the size in FIG 0/1 does not match the bytes per frame")

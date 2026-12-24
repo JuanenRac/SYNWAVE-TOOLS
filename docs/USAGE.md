@@ -52,6 +52,37 @@ warning). Wrong bytes at unknown places are reported, not corrected. Only the DE
 Both analyzers were written from the ETSI specifications (ETS 300 799, EN 300 401, TS 102 821, TS 102 693). They have only met streams made by
 SYNWAVE and by their own tests: they are not a conformance certificate, and they say nothing about radio signals or hardware.
 
+## Stream inspector
+
+```bash
+python -m synwave_tools.inspector stream.eti [--json] [--strict] [--extract 5 subchannel.bin]
+python -m synwave_tools.inspector stream.edi --figs --fig 0/13
+python -m synwave_tools.inspector stream.eti --carousel --frames 50
+python -m synwave_tools.inspector --listen 127.0.0.1:12000 --datagrams 500     # EDI over UDP
+python -m synwave_tools.inspector --connect 127.0.0.1:12000 --bytes 1000000   # EDI over TCP
+```
+
+It does the checks of the two analyzers and adds everything the FIC carries. It takes ETI(NI) as frames of 6144 bytes or with a length before each
+frame ("streamed", "framed"), EDI as AF packets and PFT fragments, and with `--fic` a file of FIBs alone. The kind is taken from the first bytes.
+
+The report (text, or JSON with `--json`) has the ensemble, every service with its labels (FIG 1 and the extended labels of FIG 2), programme type,
+announcements and components, the sub-channels with their protection (equal and unequal), the time stamps with their UTC time, how often each FIG
+comes and its longest gap, every different piece of signalling, the TAG items of EDI and the errors.
+
+| Option | Effect |
+|---|---|
+| `--figs`, `--fig 0/1` | lists every FIG, decoded, with its frame, FIB and bytes (only those types with `--fig`) |
+| `--carousel` | which FIGs each FIB of each frame carried |
+| `--frames N` | stops after N frames |
+| `--ignore-errors` | also reads frames with a wrong synchronisation word or header CRC and FIBs with a wrong CRC |
+
+Decoded: FIG 0/0 to 0/3, 0/5 to 0/10, 0/13, 0/14, 0/17 to 0/19, 0/21, 0/24 to 0/26, FIG 1 and FIG 2. Any other FIG (for example transmitter
+identification 0/11, emergency warning 0/15, FIG types 5 and 6) is counted and shown as bytes. It does not decode audio or measure audio levels
+(see the audio reader) and does not decode the MNSC.
+
+The workflow `Reference compare` runs it and [etisnoop](https://github.com/Opendigitalradio/etisnoop) on the same files and compares the values both
+name, FIG by FIG. etisnoop is built on the runner from its own repository; nothing of it is part of this one.
+
 ## Audio reader
 
 ```bash

@@ -29,13 +29,17 @@ class FrameError(ValueError):
         self.code = code
 
 
-def read_frame(data: bytes) -> tuple[Frame, list[tuple[str, str, str]]]:
-    """One frame of 6144 bytes. Returns it with the (severity, code, message) that do not stop it from being read."""
+def read_frame(data: bytes, tolerant: bool = False) -> tuple[Frame, list[tuple[str, str, str]]]:
+    """One frame of 6144 bytes. Returns it with the (severity, code, message) that do not stop it from being read.
+
+    With `tolerant` a wrong synchronisation word or header CRC is one of those and the frame is still read."""
     notes: list[tuple[str, str, str]] = []
     if len(data) != FRAME_BYTES:
         raise FrameError("truncated-frame", "the stream ends inside a frame")
     if int.from_bytes(data[1:4], "big") not in FSYNC:
-        raise FrameError("frame-sync", "the frame synchronisation word is wrong")
+        if not tolerant:
+            raise FrameError("frame-sync", "the frame synchronisation word is wrong")
+        notes.append(("error", "frame-sync", "the frame synchronisation word is wrong"))
     ficf, streams = bool(data[5] & 0x80), data[5] & 0x7F
     mode_id = (data[6] >> 3) & 0x03
     words = (data[6] & 0x07) << 8 | data[7]
@@ -43,7 +47,9 @@ def read_frame(data: bytes) -> tuple[Frame, list[tuple[str, str, str]]]:
     if streams > 64 or data[4] >= 250:
         raise FrameError("frame-header", "the frame count or the number of streams is out of range")
     if crc16(data[4:header_end + 2]) != int.from_bytes(data[header_end + 2:header_end + 4], "big"):
-        raise FrameError("header-crc", "the CRC of the header is wrong")
+        if not tolerant:
+            raise FrameError("header-crc", "the CRC of the header is wrong")
+        notes.append(("error", "header-crc", "the CRC of the header is wrong"))
     fic_size = (128 if mode_id == 3 else 96) if ficf else 0
     layout = []
     for at in range(8, header_end, 4):
@@ -62,7 +68,8 @@ def read_frame(data: bytes) -> tuple[Frame, list[tuple[str, str, str]]]:
     if data[tail + 4:].count(0x55) != FRAME_BYTES - tail - 4:
         notes.append(("warning", "padding", "the bytes after the time stamp are not all 0x55"))
     frame = Frame(count=data[4], count_modulus=250, frame_phase=data[6] >> 5, mode_id=mode_id, stat=data[0],
-                  fic=bytes(data[start:start + fic_size]), tsta=None if tsta == NULL_TSTA else tsta)
+                  fic=bytes(data[start:start + fic_size]), tsta=None if tsta == NULL_TSTA else tsta,
+                  mnsc=int.from_bytes(data[header_end:header_end + 2], "big"))
     at = start + fic_size
     for scid, sad, tpl, length in layout:
         frame.streams.append(Stream(scid, sad, tpl, bytes(data[at:at + length])))
@@ -70,17 +77,19 @@ def read_frame(data: bytes) -> tuple[Frame, list[tuple[str, str, str]]]:
     return frame, notes
 
 
-def analyse(source, extract: int | None = None, out=None) -> dict:
-    """Report of a binary stream. The bytes of one sub-channel go to `out` when `extract` names it."""
-    checker = Checker()
+def run(source, checker: Checker, extract: int | None = None, out=None, limit: int | None = None,
+        tolerant: bool = False) -> None:
+    """Feeds the frames of a binary stream to `checker`, at most `limit` of them.
+
+    The number of frames found, read or not, is left in `checker.read_count`."""
     number = 0
     last_sync = None
-    while True:
+    while limit is None or number < limit:
         data = source.read(FRAME_BYTES)
         if not data:
             break
         try:
-            frame, notes = read_frame(data)
+            frame, notes = read_frame(data, tolerant)
         except FrameError as error:
             checker.issues.add("error", error.code, str(error), number)
             checker.gap()
@@ -98,7 +107,15 @@ def analyse(source, extract: int | None = None, out=None) -> dict:
                     if stream.scid == extract:
                         out.write(stream.data)
         number += 1
-    return checker.report("eti", {"transport": {"frames_in_file": number, "frames_rejected": number - checker.frames}})
+    checker.read_count = number
+
+
+def analyse(source, extract: int | None = None, out=None) -> dict:
+    """Report of a binary stream. The bytes of one sub-channel go to `out` when `extract` names it."""
+    checker = Checker()
+    run(source, checker, extract, out)
+    return checker.report("eti", {"transport": {"frames_in_file": checker.read_count,
+                                                "frames_rejected": checker.read_count - checker.frames}})
 
 
 def finish(report: dict, as_json: bool, strict: bool) -> int:
