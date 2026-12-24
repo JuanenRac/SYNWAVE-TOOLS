@@ -63,7 +63,7 @@ jobs:
           mod="$RUNNER_TEMP/dabmod"
           git clone --quiet https://github.com/Opendigitalradio/ODR-DabMod.git "$mod"
           git -C "$mod" checkout --quiet "$DABMOD_COMMIT"
-          (cd "$mod" && ./bootstrap.sh > /dev/null && ./configure > /dev/null && make -j"$(nproc)" > /dev/null)
+          (cd "$mod" && ./bootstrap.sh > /dev/null && ./configure --disable-output-uhd > /dev/null && make -j"$(nproc)" > /dev/null)
           sudo make -C "$mod" install > /dev/null
       - name: Make the sources and compare
         run: |

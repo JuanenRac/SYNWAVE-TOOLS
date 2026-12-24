@@ -59,16 +59,17 @@ def _multicast(host: str) -> bool:
 def _join(sock: socket.socket, group: str, port: int) -> None:
     """Binds a socket to one multicast group, not to every address of this computer, and joins it."""
     sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-    interface = "0.0.0.0"  # the one the system chooses
+    interface = bytes(4)  # of the membership: the one the system chooses
     if sys.platform == "win32":
         # Windows does not bind a socket to a group: it binds the address of the interface that leads to it.
         with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as probe:
             probe.connect((group, port))
-            interface = probe.getsockname()[0]
-        sock.bind((interface, port))
+            local = probe.getsockname()[0]
+        sock.bind((local, port))
+        interface = socket.inet_aton(local)
     else:
         sock.bind((group, port))
-    sock.setsockopt(socket.IPPROTO_IP, socket.IP_ADD_MEMBERSHIP, socket.inet_aton(group) + socket.inet_aton(interface))
+    sock.setsockopt(socket.IPPROTO_IP, socket.IP_ADD_MEMBERSHIP, socket.inet_aton(group) + interface)
 
 
 # Input --------------------------------------------------------------------------------------------
@@ -148,7 +149,7 @@ def open_source(spec: str, timeout: float = 10.0, ready=None, password: bytes | 
             if _multicast(host):
                 _join(sock, host, port)
             else:
-                sock.bind((host, port))
+                sock.bind((socket.gethostbyname(host), port))  # 127.0.0.1 unless the endpoint names another
         except OSError:
             sock.close()
             raise
@@ -230,8 +231,8 @@ def websocket_accept(key: str) -> str:
 
 
 def _same(given: bytes, password: bytes) -> bool:
-    """Compares without telling by the time taken how much of it was right."""
-    return hmac.compare_digest(hashlib.sha256(given).digest(), hashlib.sha256(password).digest())
+    """Compares without telling by the time taken how much of it was right (only its length can be guessed so)."""
+    return hmac.compare_digest(given, password)
 
 
 def _until(sock: socket.socket, end: bytes, limit: int) -> bytes | None:
