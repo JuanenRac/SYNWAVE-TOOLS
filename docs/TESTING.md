@@ -26,7 +26,8 @@ multiplexer and compare the sound read from ETI and EDI with what `ffmpeg` decod
 to `ffmpeg` through `--aac-command`. Both programs are installed on the runner only.
 
 The workflow `Receiver` puts AAC LC (`synwave-encoderd`), layer II (`twolame`), HE-AAC and HE-AAC v2 (ODR-AudioEnc) services in one ensemble and
-compares what the software receiver gives with what dablin decodes (difference under -60 dB), the label and picture, the list, EDI from a file and
+compares what the software receiver gives with what dablin decodes from the same super frame (difference under -60 dB, after the first
+0.1 s), the label and picture, the list, EDI from a file and
 over UDP, and standard input to standard output (`tools/receiver_check.py`). Those programs are installed or built on the runner only.
 
 No tool talks to hardware.

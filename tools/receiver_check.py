@@ -34,6 +34,7 @@ import chain_check  # noqa: E402
 RATE = 48000
 SECONDS = 16
 FRAMES = 500  # twelve seconds of the multiplex
+SETTLING = RATE // 10  # the filters of a decoder that has just started
 SLOTS = {"4001": (1, "LC", "dab+"), "4002": (2, "Layer II", "dab"), "4003": (3, "HE-AAC", "dab+"),
          "4004": (4, "HE-AAC v2", "dab+")}
 MULTIPLEX = """[ensemble]
@@ -136,6 +137,12 @@ def lined_up(ours: np.ndarray, theirs: np.ndarray) -> tuple[np.ndarray, np.ndarr
     return a[:common], b[:common], lag
 
 
+def read_wav(path: Path) -> tuple[np.ndarray, tuple[int, int]]:
+    with wave.open(str(path)) as sound:
+        form = sound.getframerate(), sound.getnchannels()
+        return np.frombuffer(sound.readframes(sound.getnframes()), "<i2").reshape(-1, form[1]) / 32768, form
+
+
 def receive(folder: Path, arguments: list[str]) -> tuple[subprocess.CompletedProcess, float]:
     started = time.monotonic()
     done = subprocess.run([sys.executable, "-m", "synwave_tools.receiver", *arguments], cwd=folder, capture_output=True,
@@ -176,9 +183,7 @@ def main(arguments: list[str]) -> int:
         if done.returncode:
             print(theirs_run.stderr.decode(errors="replace")[-2000:])
             continue
-        with wave.open(str(folder / f"{sid}.wav")) as sound:
-            form = sound.getframerate(), sound.getnchannels()
-            ours = np.frombuffer(sound.readframes(sound.getnframes()), "<i2").reshape(-1, form[1]) / 32768
+        ours, form = read_wav(folder / f"{sid}.wav")
         theirs = np.frombuffer(theirs_run.stdout[:len(theirs_run.stdout) // 8 * 8], "<f4").reshape(-1, 2).astype(float)
         theirs = np.clip(theirs, -1, 32767 / 32768)
         expect(f"{name}: 48 kHz stereo", form == (RATE, 2), str(form))
@@ -186,12 +191,24 @@ def main(arguments: list[str]) -> int:
         if form != (RATE, 2) or len(theirs) <= 8 * RATE:
             print(theirs_run.stderr.decode(errors="replace")[-2000:])
             continue
-        a, b, lag = lined_up(ours, theirs)
-        difference = a - b
-        worst = float(np.abs(difference).max()) * 32768
-        ratio = 10 * np.log10((np.mean(difference ** 2) + 1e-20) / np.mean(b ** 2))
-        print(f"{name}: ours {len(ours) / RATE:.2f} s, dablin {len(theirs) / RATE:.2f} s, common {len(a) / RATE:.2f} s, "
-              f"ours starts {lag} samples earlier")
+        # The state of a decoder (the generated high band of SBR, parametric stereo) depends on the super frame it starts
+        # at, and dablin starts when it has chosen the service: ours is given the stream from that same super frame.
+        best = None
+        eti_bytes = (folder / "out.eti").read_bytes()
+        for skipped in range(4):
+            (folder / "later.eti").write_bytes(eti_bytes[skipped * 5 * 6144:])
+            again, _ = receive(folder, ["later.eti", "--service", sid, "--wav", "later.wav"])
+            if again.returncode:
+                continue
+            a, b, lag = lined_up(read_wav(folder / "later.wav")[0], theirs)
+            a, b = a[SETTLING:], b[SETTLING:]
+            ratio = 10 * np.log10((np.mean((a - b) ** 2) + 1e-20) / np.mean(b ** 2))
+            if best is None or ratio < best[0]:
+                best = ratio, a, b, lag, skipped
+        ratio, a, b, lag, skipped = best
+        worst = float(np.abs(a - b).max()) * 32768
+        print(f"{name}: ours {len(ours) / RATE:.2f} s, dablin {len(theirs) / RATE:.2f} s, compared {len(a) / RATE:.2f} s, "
+              f"ours from super frame {skipped}, {lag} samples before dablin")
         expect(f"{name}: the same instants", len(a) > 8 * RATE, f"({len(a) / RATE:.2f} s)")
         expect(f"{name}: not silent", float(np.abs(b).max()) > 0.1)
         expect(f"{name}: the sound of dablin", ratio < -60, f"(difference {ratio:.1f} dB, largest {worst:.1f} LSB)")
