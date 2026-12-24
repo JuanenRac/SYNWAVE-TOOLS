@@ -70,7 +70,7 @@ jobs:
         run: |
           work="$RUNNER_TEMP/chain"
           python tools/audio_check.py prepare "$work"
-          twolame --protect --bitrate 48 --mode m "$work/dab48.wav" "$work/dab48.mp2"
+          twolame --protect --reserve 400 --bitrate 48 --mode m "$work/dab48.wav" "$work/dab48.mp2"
           twolame --protect --bitrate 192 --mode s "$work/stereo.wav" "$work/stereo.mp2"
           twolame --protect --bitrate 128 --mode j "$work/joint.wav" "$work/joint.mp2"
           twolame --protect --bitrate 64 --mode m "$work/half.wav" "$work/half.mp2"

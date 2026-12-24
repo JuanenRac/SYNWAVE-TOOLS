@@ -33,6 +33,7 @@ from synwave_tools import decoder, mp2  # noqa: E402
 from synwave_tools.pad import data_stream_element  # noqa: E402
 
 FRAMES = 250  # six seconds of the multiplex
+RESERVED = 400  # bits twolame leaves free at the end of each frame of the first variant (--reserve), for the PAD
 # name: (sample rate, channels, kbit/s, twolame mode). The first one goes through the multiplexer.
 VARIANTS = {"dab48": (48000, 1, 48, "m"), "stereo": (48000, 2, 192, "s"), "joint": (48000, 2, 128, "j"),
             "half": (24000, 1, 64, "m")}
@@ -72,6 +73,8 @@ def pad(folder: Path) -> None:
     header = mp2.read_header(stream)
     for number in range(len(stream) // header.size):
         field = fields[number % len(fields)]
+        if 8 * (len(field) + header.scale_crc_bytes) > RESERVED:
+            raise ValueError(f"a PAD field of {len(field)} bytes does not fit in what was reserved")
         end = (number + 1) * header.size
         stop = end - 2 - header.scale_crc_bytes
         stream[stop - (len(field) - 2):stop] = field[:-2]
