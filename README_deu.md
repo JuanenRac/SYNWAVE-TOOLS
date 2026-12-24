@@ -26,7 +26,7 @@ GPL-3.0-or-later - see LICENSE
 <p align="center">
   <img src="https://img.shields.io/badge/License-GPL%203.0--or--later-D90429.svg" alt="GPL-3.0-or-later">
   <img src="https://img.shields.io/badge/Language-Python-5E656E.svg" alt="Language: Python">
-  <img src="https://img.shields.io/badge/Version-0.0.2-D90429.svg" alt="Version: 0.0.2">
+  <img src="https://img.shields.io/badge/Version-0.0.3-D90429.svg" alt="Version: 0.0.3">
   <img src="https://img.shields.io/badge/Maturity-scaffolding-0B0B0D.svg" alt="Maturity: scaffolding">
 </p>
 
@@ -40,12 +40,12 @@ GPL-3.0-or-later - see LICENSE
 
 | | |
 |---|---|
-| Version | `0.0.2` |
+| Version | `0.0.3` |
 | Reifegrad | Frühe Phase |
 | Technik | Python 3.11+ |
 | Ziel | Entwicklerrechner |
 | Lizenz | GPL-3.0-or-later |
-| Tests | 64 (`unittest`) |
+| Tests | 112 (`unittest`) |
 
 ## 📡 Worum es geht
 
@@ -63,7 +63,7 @@ Keine Produktkomponente hängt zur Laufzeit von ihnen ab.
 
 ## 🔧 Was heute vorhanden ist
 
-Ein Befehl, der das Manifest jedes benachbarten SYNWAVE-Checkouts liest und Versionen und Probleme meldet, mit Tests. Dazu kommen ein Frequenzplanrechner und ein Prüfer für Protokolleinträge gegen das Schema von SYNWAVE-CORE. Zwei Analysatoren lesen DAB-Ströme in ETI(NI) und EDI; sie teilen nichts mit dem Code, der die Ströme erzeugt, und können ihn daher prüfen. Ein Audioleser entnimmt einen Unterkanal aus ETI oder EDI: DAB-Ton als WAV, die DAB+-Audio-Superframes und Access Units (AAC-Ton nur über einen Decoder, den Sie bereitstellen), Dynamic Label und Slideshow.
+Ein Befehl, der das Manifest jedes benachbarten SYNWAVE-Checkouts liest und Versionen und Probleme meldet, mit Tests. Dazu kommen ein Frequenzplanrechner und ein Prüfer für Protokolleinträge gegen das Schema von SYNWAVE-CORE. Zwei Analysatoren lesen DAB-Ströme in ETI(NI) und EDI; sie teilen nichts mit dem Code, der die Ströme erzeugt, und können ihn daher prüfen. Ein Audioleser entnimmt einen Unterkanal aus ETI oder EDI: DAB-Ton als WAV, die DAB+-Audio-Superframes und Access Units (AAC-Ton nur über einen Decoder, den Sie bereitstellen), Dynamic Label und Slideshow. Ein Stream-Inspektor geht ETI oder EDI durch und liefert alles, was der FIC sagt (Dienste, Labels, Komponenten, Fehlerschutz, Signalisierung), wie oft jede FIG kommt und die Fehler, als Text oder JSON; in der CI wird sein Ergebnis mit dem von etisnoop verglichen. Ein Software-Empfänger (ohne Funk) listet die Dienste eines ETI- oder EDI-Stroms und gibt einen davon als WAV oder auf die Standardausgabe aus (AAC von DAB+ über die libfaad2 des Systems), mit Label, Slideshow und Pegelanzeige. Ein Stream-Konverter empfängt, konvertiert, schneidet, zeichnet auf und spielt ETI (roh, streamed, framed) und EDI (AF und PFT mit Fehlerschutz) über Dateien, UDP, TCP und WebSocket im Takt des Multiplexes ab, und eine Suche nennt die EDI-Server im lokalen Netz; in der CI wird er gegen odr-dabmux, dablin und odr-dabmod geprüft.
 
 ## 📸 Bildschirmfotos
 

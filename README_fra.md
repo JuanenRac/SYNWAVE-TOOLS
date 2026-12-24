@@ -26,7 +26,7 @@ GPL-3.0-or-later - see LICENSE
 <p align="center">
   <img src="https://img.shields.io/badge/License-GPL%203.0--or--later-D90429.svg" alt="GPL-3.0-or-later">
   <img src="https://img.shields.io/badge/Language-Python-5E656E.svg" alt="Language: Python">
-  <img src="https://img.shields.io/badge/Version-0.0.2-D90429.svg" alt="Version: 0.0.2">
+  <img src="https://img.shields.io/badge/Version-0.0.3-D90429.svg" alt="Version: 0.0.3">
   <img src="https://img.shields.io/badge/Maturity-scaffolding-0B0B0D.svg" alt="Maturity: scaffolding">
 </p>
 
@@ -40,12 +40,12 @@ GPL-3.0-or-later - see LICENSE
 
 | | |
 |---|---|
-| Version | `0.0.2` |
+| Version | `0.0.3` |
 | Maturité | Phase initiale |
 | Technologies | Python 3.11+ |
 | Cible | Poste de développement |
 | Licence | GPL-3.0-or-later |
-| Tests | 64 (`unittest`) |
+| Tests | 112 (`unittest`) |
 
 ## 📡 De quoi il s'agit
 
@@ -63,7 +63,7 @@ Aucun composant du produit n'en dépend à l'exécution.
 
 ## 🔧 Ce qui existe aujourd'hui
 
-Une commande qui lit le manifeste de chaque copie SYNWAVE voisine et signale versions et problèmes, avec des tests. Il propose aussi un calculateur de plan de fréquences et un vérificateur d'enregistrements de journal selon le schéma de SYNWAVE-CORE. Deux analyseurs lisent les flux DAB ETI(NI) et EDI ; ils ne partagent rien avec le code qui produit les flux et peuvent donc le vérifier. Un lecteur audio prend un sous-canal d'un flux ETI ou EDI : le son DAB en WAV, les supertrames audio et les unités d'accès DAB+ (le son AAC seulement avec un décodeur que vous fournissez), le label dynamique et le diaporama.
+Une commande qui lit le manifeste de chaque copie SYNWAVE voisine et signale versions et problèmes, avec des tests. Il propose aussi un calculateur de plan de fréquences et un vérificateur d'enregistrements de journal selon le schéma de SYNWAVE-CORE. Deux analyseurs lisent les flux DAB ETI(NI) et EDI ; ils ne partagent rien avec le code qui produit les flux et peuvent donc le vérifier. Un lecteur audio prend un sous-canal d'un flux ETI ou EDI : le son DAB en WAV, les supertrames audio et les unités d'accès DAB+ (le son AAC seulement avec un décodeur que vous fournissez), le label dynamique et le diaporama. Un inspecteur de flux parcourt ETI ou EDI et donne tout ce que dit le FIC (services, labels, composantes, protection, signalisation), la fréquence de chaque FIG et les erreurs, en texte ou en JSON ; en CI sa lecture est comparée à celle d'etisnoop. Un récepteur logiciel (sans radio) liste les services d'un flux ETI ou EDI et en sort un en WAV ou sur la sortie standard (l'AAC du DAB+ par la libfaad2 du système), avec son label, son diaporama et un indicateur de niveau. Un convertisseur de flux reçoit, convertit, découpe, enregistre et rejoue ETI (raw, streamed, framed) et EDI (AF et PFT avec protection contre les erreurs) par fichiers, UDP, TCP et WebSocket au rythme du multiplex, et un chercheur nomme les serveurs EDI du réseau local ; en CI il est vérifié face à odr-dabmux, dablin et odr-dabmod.
 
 ## 📸 Captures d'écran
 

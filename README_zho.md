@@ -26,7 +26,7 @@ GPL-3.0-or-later - see LICENSE
 <p align="center">
   <img src="https://img.shields.io/badge/License-GPL%203.0--or--later-D90429.svg" alt="GPL-3.0-or-later">
   <img src="https://img.shields.io/badge/Language-Python-5E656E.svg" alt="Language: Python">
-  <img src="https://img.shields.io/badge/Version-0.0.2-D90429.svg" alt="Version: 0.0.2">
+  <img src="https://img.shields.io/badge/Version-0.0.3-D90429.svg" alt="Version: 0.0.3">
   <img src="https://img.shields.io/badge/Maturity-scaffolding-0B0B0D.svg" alt="Maturity: scaffolding">
 </p>
 
@@ -40,12 +40,12 @@ GPL-3.0-or-later - see LICENSE
 
 | | |
 |---|---|
-| 版本 | `0.0.2` |
+| 版本 | `0.0.3` |
 | 成熟度 | 初期阶段 |
 | 技术栈 | Python 3.11+ |
 | 目标环境 | 开发工作站 |
 | 许可证 | GPL-3.0-or-later |
-| 测试 | 64 (`unittest`) |
+| 测试 | 112 (`unittest`) |
 
 ## 📡 项目简介
 
@@ -63,7 +63,7 @@ SYNWAVE 是一个数字 FM（87-108 MHz）与 DAB（174-230 MHz）发射机/激�
 
 ## 🔧 当前内容
 
-一个读取相邻各 SYNWAVE 检出目录清单并报告版本与问题的命令，附带测试。另有频率规划计算器，以及按 SYNWAVE-CORE 模式检查日志记录的工具。两个分析器读取 DAB 的 ETI(NI) 和 EDI 流；它们与生成这些流的代码没有任何共享，因此可以用来检查它。音频读取器从 ETI 或 EDI 中取出一个子信道：DAB 声音输出为 WAV，DAB+ 则给出音频超帧和访问单元（只有通过您提供的解码器才能得到 AAC 声音），以及动态标签和幻灯片。
+一个读取相邻各 SYNWAVE 检出目录清单并报告版本与问题的命令，附带测试。另有频率规划计算器，以及按 SYNWAVE-CORE 模式检查日志记录的工具。两个分析器读取 DAB 的 ETI(NI) 和 EDI 流；它们与生成这些流的代码没有任何共享，因此可以用来检查它。音频读取器从 ETI 或 EDI 中取出一个子信道：DAB 声音输出为 WAV，DAB+ 则给出音频超帧和访问单元（只有通过您提供的解码器才能得到 AAC 声音），以及动态标签和幻灯片。流检查器遍历 ETI 或 EDI，以文本或 JSON 给出 FIC 中的全部内容（业务、标签、组件、差错保护、信令）、每种 FIG 的出现频率和错误；在 CI 中将其结果与 etisnoop 的结果比较。软件接收机（无需无线电）列出 ETI 或 EDI 流中的节目，并将其中一个输出为 WAV 或标准输出（DAB+ 的 AAC 使用系统的 libfaad2），同时提供动态标签、幻灯片和电平表。流转换器通过文件、UDP、TCP 和 WebSocket 接收、转换、剪切、录制 ETI（raw、streamed、framed）和 EDI（AF 以及带差错保护的 PFT），并按复用帧节奏回放；查找工具列出本地网络中的 EDI 服务器。CI 中用 odr-dabmux、dablin 和 odr-dabmod 对其进行核对。
 
 ## 📸 屏幕截图
 
