@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- Workflow `Chain`: the DAB+ super frames that `synwave-dabframes` makes with the label of a metadata file and the slideshow of a
+  folder are read back with the DAB+ reader (simulated data).
 - README (eight languages): the stream analyzers and the DAB+ reader under what is here today and the number of automated tests.
 - Workflow `Chain`: test access units in DAB+ super frames and test Layer II frames also go through the multiplexer and come back
   byte by byte, and the reader corrects five wrong bytes in every Reed-Solomon word and reports six (simulated data, no audio).

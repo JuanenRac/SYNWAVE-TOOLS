@@ -57,4 +57,7 @@ jobs:
           "$frames" mp2-test --bitrate 48 --mono --frames 250 --out "$work/test.mp2"
           "$frames" mp2-check --bitrate 48 --in "$work/test.mp2"
           "$RUNNER_TEMP/MUX-build/synwave-muxd" --config "$work/units.conf"
+          "$frames" silence --bitrate 64 --superframes 50 --metadata "$work/now.txt" --slides "$work/slides" --out "$work/pad_silence.dabp"
+          "$frames" test-units --bitrate 64 --superframes 50 --room 22 --out "$work/room.bin"
+          "$frames" pack --bitrate 64 --in "$work/room.bin" --metadata "$work/now.txt" --slides "$work/slides" --out "$work/pad_units.dabp"
           python tools/chain_check.py verify "$work"
