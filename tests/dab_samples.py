@@ -58,7 +58,7 @@ def eti(count: int, *, fic_data: bytes | None = None, tsta: int | None = None, d
     out = bytes([0xFF]) + (0x073AB6 if count % 2 == 0 else 0xF8C549).to_bytes(3, "big")
     out += header + crc16(header).to_bytes(2, "big") + stream + crc16(stream).to_bytes(2, "big") + b"\xff\xff"
     stamp = ((count * 393216) % 16384000) if tsta is None else tsta
-    out += stamp.to_bytes(3, "big") + b"\xff"
+    out += b"\xff" + stamp.to_bytes(3, "big")
     return out.ljust(6144, b"\x55")
 
 

@@ -4,6 +4,10 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+### Fixed
+
+- ETI analyzer: the time stamp (TIST) is read after its reserved byte `FF`, as ETS 300 799 maps it in table C.2. It was read one byte early.
+
 ### Added
 
 - Analyzer of ETI(NI) streams (`python -m synwave_tools.eti`): frame synchronisation, both CRCs, lengths and padding, frame count and phase, time
