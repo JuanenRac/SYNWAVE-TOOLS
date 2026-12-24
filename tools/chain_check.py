@@ -7,7 +7,8 @@
 """The chain encoder, multiplexer, ETI and EDI, analyzer, DAB+ reader, compared byte by byte. Simulated data, no radio.
 
     python tools/chain_check.py prepare DIR    # writes the settings of synwave-encoderd and synwave-muxd and a picture
-    (run synwave-encoderd with DIR/encoderd.conf and DIR/short.conf, then synwave-muxd with DIR/muxd.conf)
+    (run synwave-encoderd with DIR/encoderd.conf and DIR/short.conf, then synwave-muxd with DIR/muxd.conf;
+     run synwave-dabframes to make DIR/units.bin, DIR/units.dabp and DIR/test.mp2, then synwave-muxd with DIR/units.conf)
     python tools/chain_check.py verify DIR
 
 DIR/multiplex.conf is the example of SYNWAVE-MUX. The workflow `Chain` runs all the steps.
@@ -29,6 +30,8 @@ SUB_CHANNEL, BITRATE = 1, 64
 ARTIST, TITLE = "Simulated artist", "Simulated title"
 LABEL = f"{ARTIST} - {TITLE}"
 SHORT_LABEL = "Simulated data, short X-PAD"
+MP2_SUB_CHANNEL, MP2_BITRATE = 5, 48  # DAB audio in the example multiplex
+WORD = 120
 
 
 def picture() -> bytes:
@@ -55,9 +58,62 @@ def prepare(folder: Path) -> None:
         "short_pad.conf": ["xpad = short", "charset = ebu", f"text = {SHORT_LABEL}"],
         "muxd.conf": ["multiplex_file = multiplex.conf", f"input.{SUB_CHANNEL} = file:out.dabp", "eti_file = out.eti",
                       "edi_file = out.edi", "pace = fast", f"max_frames = {FRAMES}", "time_stamps = on"],
+        "units.conf": ["multiplex_file = multiplex.conf", f"input.{SUB_CHANNEL} = file:units.dabp",
+                       f"input.{MP2_SUB_CHANNEL} = file:test.mp2", "eti_file = units.eti", "edi_file = units.edi",
+                       "pace = fast", f"max_frames = {FRAMES}", "time_stamps = on"],
     }
     for name, lines in settings.items():
         (folder / name).write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+
+def read_units(data: bytes) -> list[bytes]:
+    """The access units of a units file: each after its length in two bytes."""
+    out, at = [], 0
+    while at + 2 <= len(data):
+        size = int.from_bytes(data[at:at + 2], "big")
+        out.append(data[at + 2:at + 2 + size])
+        at += 2 + size
+    return out
+
+
+def damaged(stream: bytes, wrong_bytes: int) -> bytes:
+    """Every interleaved Reed-Solomon word of every super frame with this many wrong bytes (header and parity included)."""
+    out = bytearray(stream)
+    rows = BITRATE // 8
+    for start in range(0, len(out), rows * WORD):
+        for row in range(rows):
+            for column in (0, 1, 50, 109, 115, 119)[:wrong_bytes]:
+                out[start + column * rows + row] ^= 0x5A
+    return bytes(out)
+
+
+def verify_units(folder: Path, expect) -> None:
+    """Opaque test access units and test Layer II frames through the multiplexer and back."""
+    units = read_units((folder / "units.bin").read_bytes())
+    packed = (folder / "units.dabp").read_bytes()
+    layer_two = (folder / "test.mp2").read_bytes()
+    expect("bytes of the packed super frames", len(packed), FRAMES * BITRATE * 3)
+    expect("bytes of the Layer II frames", len(layer_two), FRAMES * MP2_BITRATE * 3)
+    expect("test access units", len(units), FRAMES // 5 * 6)
+    for ident, sent in ((SUB_CHANNEL, packed), (MP2_SUB_CHANNEL, layer_two)):
+        with open(folder / "units.eti", "rb") as source:
+            from_eti, _, transport = decoder.subchannel_of_eti(source, ident)
+        expect(f"ETI analyzer errors, sub-channel {ident}", transport["errors"], 0)
+        expect(f"sub-channel {ident} through ETI", from_eti == sent, True)
+        taken = io.BytesIO()
+        analyzer = edi.Analyzer(ident, taken)
+        for piece in edi.split((folder / "units.edi").read_bytes()):
+            analyzer.feed(piece)
+        expect(f"EDI analyzer errors, sub-channel {ident}", analyzer.report()["errors"], 0)
+        expect(f"sub-channel {ident} through EDI", taken.getvalue() == sent, True)
+    report, read, _ = decoder.decode(packed, BITRATE)
+    expect("reader, test units", (report["result"], report["warnings"]), ("PASS", 0))
+    expect("access units given back by the reader", read == units, True)
+    report, read, _ = decoder.decode(damaged(packed, 5), BITRATE)
+    expect("five wrong bytes per word are corrected", (report["result"], read == units), ("PASS", True))
+    expect("bytes corrected", report["counts"]["bytes_corrected"], FRAMES // 5 * BITRATE // 8 * 5)
+    report, _, _ = decoder.decode(damaged(packed, 6), BITRATE)
+    expect("six wrong bytes per word are reported", report["result"], "FAIL")
 
 
 def verify(folder: Path) -> list[str]:
@@ -95,6 +151,7 @@ def verify(folder: Path) -> list[str]:
     report, units, pads = decoder.decode((folder / "short.dabp").read_bytes(), BITRATE)
     print(decoder.text_report(report))
     expect("short X-PAD", (report["result"], [label["text"] for label in pads.labels]), ("PASS", [SHORT_LABEL]))
+    verify_units(folder, expect)
     return wrong
 
 

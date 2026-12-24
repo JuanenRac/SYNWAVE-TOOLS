@@ -5,7 +5,7 @@
 # =============================================================================
 
 # Builds synwave-encoderd and synwave-muxd from the public repositories, puts the output of the first into the second and
-# reads the ETI and EDI files back. Simulated data (silent audio with programme associated data), no radio.
+# reads the ETI and EDI files back. Simulated data (silent audio with programme associated data, test access units and test Layer II frames), no radio.
 
 name: Chain
 
@@ -41,7 +41,7 @@ jobs:
             git clone --quiet --depth 1 "https://github.com/JuanenRac/SYNWAVE-$name.git" "$RUNNER_TEMP/$name"
             cmake -S "$RUNNER_TEMP/$name" -B "$RUNNER_TEMP/$name-build" -DCMAKE_BUILD_TYPE=Release
           done
-          cmake --build "$RUNNER_TEMP/ENCODER-build" --target synwave-encoderd
+          cmake --build "$RUNNER_TEMP/ENCODER-build" --target synwave-encoderd synwave-dabframes
           cmake --build "$RUNNER_TEMP/MUX-build" --target synwave-muxd
       - name: Run the chain and compare
         run: |
@@ -51,4 +51,10 @@ jobs:
           "$RUNNER_TEMP/ENCODER-build/synwave-encoderd" --config "$work/encoderd.conf"
           "$RUNNER_TEMP/ENCODER-build/synwave-encoderd" --config "$work/short.conf"
           "$RUNNER_TEMP/MUX-build/synwave-muxd" --config "$work/muxd.conf"
+          frames="$RUNNER_TEMP/ENCODER-build/synwave-dabframes"
+          "$frames" test-units --bitrate 64 --superframes 50 --out "$work/units.bin"
+          "$frames" pack --bitrate 64 --in "$work/units.bin" --out "$work/units.dabp"
+          "$frames" mp2-test --bitrate 48 --mono --frames 250 --out "$work/test.mp2"
+          "$frames" mp2-check --bitrate 48 --in "$work/test.mp2"
+          "$RUNNER_TEMP/MUX-build/synwave-muxd" --config "$work/units.conf"
           python tools/chain_check.py verify "$work"
