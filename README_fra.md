@@ -45,7 +45,7 @@ GPL-3.0-or-later - see LICENSE
 | Technologies | Python 3.11+ |
 | Cible | Poste de développement |
 | Licence | GPL-3.0-or-later |
-| Tests | 29 (`unittest`) |
+| Tests | 54 (`unittest`) |
 
 ## 📡 De quoi il s'agit
 
@@ -63,7 +63,7 @@ Aucun composant du produit n'en dépend à l'exécution.
 
 ## 🔧 Ce qui existe aujourd'hui
 
-Une commande qui lit le manifeste de chaque copie SYNWAVE voisine et signale versions et problèmes, avec des tests. Il propose aussi un calculateur de plan de fréquences et un vérificateur d'enregistrements de journal selon le schéma de SYNWAVE-CORE.
+Une commande qui lit le manifeste de chaque copie SYNWAVE voisine et signale versions et problèmes, avec des tests. Il propose aussi un calculateur de plan de fréquences et un vérificateur d'enregistrements de journal selon le schéma de SYNWAVE-CORE. Deux analyseurs lisent les flux DAB ETI(NI) et EDI ; ils ne partagent rien avec le code qui produit les flux et peuvent donc le vérifier. Un lecteur de sous-canaux DAB+ contrôle les supertrames audio et en extrait le label dynamique et le diaporama ; il ne décode pas l'audio.
 
 ## 📸 Captures d'écran
 
