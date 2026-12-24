@@ -4,6 +4,7 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- README (eight languages): the stream converter and EDI finder, and the number of automated tests.
 - Stream converter (`python -m synwave_tools.convert`): receives, converts, cuts, records and replays multiplex streams. ETI(NI) raw, streamed
   and framed, and EDI as AF packets or PFT fragments with Reed-Solomon protection, from and to files, standard input and output, UDP (also
   multicast), TCP as client or server and a WebSocket server; playback keeps 24 ms per frame and can loop. A server without a host listens on
