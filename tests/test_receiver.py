@@ -18,6 +18,7 @@ import dab_samples as dab
 import dabplus_samples as plus
 import mp2_samples
 from synwave_tools import aac, decoder, loas, mp2, receiver
+from synwave_tools.pad import PadDecoder
 
 LABEL = "Simulated artist - Simulated title"
 
@@ -162,6 +163,14 @@ class ReceiverTest(unittest.TestCase):
         self.assertEqual(buffer.getvalue()[:4], b"RIFF")
         self.assertEqual(len(buffer.getvalue()), 44 + 20 * 6 * 960 * 4)
         self.assertIn("playing Test radio", err.getvalue())
+
+    def test_label_in_ebu_latin(self):
+        text = b"Caf\x82"  # 0x82 is e with an acute accent in EBU Latin, not in ASCII or Latin-1
+        group = plus.with_crc(bytes([0x60 | len(text) - 1, 0]) + text)
+        pads = PadDecoder()
+        for field in plus.group_fields(2, 3, group):
+            pads.feed(field)
+        self.assertEqual(pads.labels[0]["text"], "Caf\u00e9")
 
     def test_meter_of_a_known_signal(self):
         meter = receiver.Meter()

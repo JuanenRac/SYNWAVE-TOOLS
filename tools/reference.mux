@@ -1,0 +1,103 @@
+; Ensemble that the workflow Reference compare gives to another multiplexer (odr-dabmux, installed on the runner only) to
+; make an ETI file the inspector and the reference analyzer both read. Invented identifiers, simulated data, no radio.
+general {
+    dabmode 1
+    nbframes 300
+    tist false
+}
+ensemble {
+    id 0x4fff
+    ecc 0xe1
+    local-time-offset 1
+    international-table 1
+    reconfig-counter 23
+    label "Reference Mux"
+    shortlabel "Ref"
+    fig2_label "Référence múltiplex"
+    announcements {
+        traffic {
+            cluster 1
+            flags {
+                Traffic true
+                News true
+            }
+            subchannel sub-dabp
+        }
+    }
+}
+services {
+    srv-dabp {
+        id 0x4001
+        label "Señal Uno"
+        shortlabel "Uno"
+        pty 10
+        language 10
+        announcements {
+            Traffic true
+            News true
+            clusters "1,2"
+        }
+    }
+    srv-mp2 {
+        id 0x4002
+        label "Canção Dois"
+        shortlabel "Dois"
+        pty 14
+        language 33
+    }
+    srv-data {
+        id 0xE1C00099
+        label "Data service"
+    }
+}
+subchannels {
+    sub-dabp {
+        type dabplus
+        id 1
+        bitrate 64
+        protection 3
+        inputproto file
+        inputuri "zero.dabp"
+    }
+    sub-mp2 {
+        type audio
+        id 5
+        bitrate 128
+        protection 3
+        inputproto file
+        inputuri "tone.mp2"
+    }
+    sub-packet {
+        type packet
+        id 7
+        bitrate 16
+        protection 3
+        inputproto file
+        inputuri "zero.packet"
+    }
+}
+components {
+    comp-dabp {
+        service srv-dabp
+        subchannel sub-dabp
+        user-applications {
+            userapp "slideshow"
+        }
+    }
+    comp-mp2 {
+        service srv-mp2
+        subchannel sub-mp2
+    }
+    comp-data {
+        service srv-data
+        subchannel sub-packet
+        type 60
+        address 5
+        datagroup true
+        label "Data component"
+        figtype 0x7
+    }
+}
+outputs {
+    raw "file://ref.eti?type=raw"
+}

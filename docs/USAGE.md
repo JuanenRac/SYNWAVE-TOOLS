@@ -52,6 +52,37 @@ warning). Wrong bytes at unknown places are reported, not corrected. Only the DE
 Both analyzers were written from the ETSI specifications (ETS 300 799, EN 300 401, TS 102 821, TS 102 693). They have only met streams made by
 SYNWAVE and by their own tests: they are not a conformance certificate, and they say nothing about radio signals or hardware.
 
+## Stream inspector
+
+```bash
+python -m synwave_tools.inspector stream.eti [--json] [--strict] [--extract 5 subchannel.bin]
+python -m synwave_tools.inspector stream.edi --figs --fig 0/13
+python -m synwave_tools.inspector stream.eti --carousel --frames 50
+python -m synwave_tools.inspector --listen 127.0.0.1:12000 --datagrams 500     # EDI over UDP
+python -m synwave_tools.inspector --connect 127.0.0.1:12000 --bytes 1000000   # EDI over TCP
+```
+
+It does the checks of the two analyzers and adds everything the FIC carries. It takes ETI(NI) as frames of 6144 bytes or with a length before each
+frame ("streamed", "framed"), EDI as AF packets and PFT fragments, and with `--fic` a file of FIBs alone. The kind is taken from the first bytes.
+
+The report (text, or JSON with `--json`) has the ensemble, every service with its labels (FIG 1 and the extended labels of FIG 2), programme type,
+announcements and components, the sub-channels with their protection (equal and unequal), the time stamps with their UTC time, how often each FIG
+comes and its longest gap, every different piece of signalling, the TAG items of EDI and the errors.
+
+| Option | Effect |
+|---|---|
+| `--figs`, `--fig 0/1` | lists every FIG, decoded, with its frame, FIB and bytes (only those types with `--fig`) |
+| `--carousel` | which FIGs each FIB of each frame carried |
+| `--frames N` | stops after N frames |
+| `--ignore-errors` | also reads frames with a wrong synchronisation word or header CRC and FIBs with a wrong CRC |
+
+Decoded: FIG 0/0 to 0/3, 0/5 to 0/10, 0/13, 0/14, 0/17 to 0/19, 0/21, 0/24 to 0/26, FIG 1 and FIG 2. Any other FIG (for example transmitter
+identification 0/11, emergency warning 0/15, FIG types 5 and 6) is counted and shown as bytes. It does not decode audio or measure audio levels
+(see the audio reader) and does not decode the MNSC.
+
+The workflow `Reference compare` runs it and [etisnoop](https://github.com/Opendigitalradio/etisnoop) on the same files and compares the values both
+name, FIG by FIG. etisnoop is built on the runner from its own repository; nothing of it is part of this one.
+
 ## Audio reader
 
 ```bash
@@ -75,8 +106,7 @@ python -m synwave_tools.decoder stream.eti --subchannel 1 --out DIR --aac-comman
 ```
 
 Exit codes as for the analyzers. The layer II decoder is plain Python and takes about as long as the sound or more. Other limits: MOT in header
-mode only (no directory mode), one X-PAD programme per sub-channel, the scale factor CRC of DAB is not checked, EBU Latin labels are shown only
-for the characters it shares with ASCII, and only the DL Plus content types for title and artist have names (the others are shown by number).
+mode only (no directory mode), one X-PAD programme per sub-channel, the scale factor CRC of DAB is not checked, and only the DL Plus content types for title and artist have names (the others are shown by number).
 
 Written from ETSI TS 102 563, EN 300 401, TS 102 980, EN 301 234 and TS 101 499 and the layer II audio standards ISO/IEC 11172-3 and 13818-3,
 whose tables it holds. Its sound has been compared with that of ffmpeg on streams made by twolame and SYNWAVE; no broadcast recording and no

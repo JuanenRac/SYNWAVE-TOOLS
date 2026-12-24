@@ -14,6 +14,11 @@ build-test.bat       # Windows
 | `test_audio.py` | DAB sound against a plain coder in `mp2_samples.py`, label and slideshow in layer II frames, LOAS framing, the external AAC command |
 | `test_receiver.py` | software receiver: list, choice, sound, level meter, missing frames, EDI, standard output (no AAC decoder: a stand-in) |
 | `test_records.py` | check of record files |
+| `test_inspector.py` | every FIG the inspector decodes (`fig_samples.py`), cut and random input, containers, FIC dump, EDI over TCP |
+
+The workflow `Reference compare` gives ETI files of `synwave-muxd`, of `odr-dabmux` (the package of the distribution, on the runner only) and of
+`fig_samples.py` to the inspector and to etisnoop, and fails when a value both read differs (`tools/inspect_compare.py`), also for every character of
+the EBU Latin table used in labels and for the streamed and framed forms of ETI.
 
 The workflow `MUX output` also reads the output of `synwave-muxd` of SYNWAVE-MUX with the analyzers.
 

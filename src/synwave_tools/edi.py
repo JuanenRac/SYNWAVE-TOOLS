@@ -157,10 +157,10 @@ def assemble(packet: dict) -> tuple[bytes, bool] | None:
 class Analyzer:
     """Takes packets and fragments in the order they arrive; `report()` at the end."""
 
-    def __init__(self, extract: int | None = None, out=None, on_frame=None) -> None:
+    def __init__(self, extract: int | None = None, out=None, checker: Checker | None = None, on_frame=None) -> None:
         """The bytes of one sub-channel go to `out` when `extract` names it. `on_frame` gets every logical frame."""
         self.extract, self.out, self.on_frame = extract, out, on_frame
-        self.checker = Checker()
+        self.checker = checker or Checker()
         self.issues = self.checker.issues
         self.pending: dict[int, dict] = {}
         self.done: list[int] = []
