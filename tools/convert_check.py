@@ -61,7 +61,7 @@ def make(folder: Path) -> list[bytes]:
     outputs = ('outputs {\n    raw "file://ref.eti?type=raw"\n    streamed "file://ref-streamed.eti?type=streamed"\n'
                '    framed "file://ref-framed.eti?type=framed"\n    throttle "simul://"\n'
                '    edi {\n        destinations {\n            here {\n                protocol udp\n'
-               '                destination "127.0.0.1"\n                port 12000\n            }\n        }\n'
+               '                destination "127.0.0.1"\n                port 12000\n                sourceport 12001\n            }\n        }\n'
                f'        port 12000\n        enable_pft true\n        fec {LOSSES}\n    }}\n}}\n')
     (folder / "all.mux").write_text(text[:text.index("outputs {")] + outputs, encoding="utf-8")
     datagrams: list[bytes] = []
@@ -89,6 +89,9 @@ def make(folder: Path) -> list[bytes]:
 def main() -> int:
     folder = Path(sys.argv[1]).resolve()
     datagrams = make(folder)
+    if not (folder / "ref.eti").is_file():
+        print("CONVERT_CHECK=FAIL odr-dabmux wrote nothing")
+        return 1
     theirs = logical(folder / "ref.eti")
     expect("odr-dabmux made the ensemble", len(theirs) == FRAMES and len(datagrams) > FRAMES,
            f"({len(theirs)} frames, {len(datagrams)} EDI datagrams)")
