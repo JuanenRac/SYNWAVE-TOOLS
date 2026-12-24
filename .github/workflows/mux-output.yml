@@ -1,0 +1,73 @@
+# =============================================================================
+# SYNWAVE - Output of the multiplexer read back by the analyzers
+# Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+# GPL-3.0-or-later - see LICENSE
+# =============================================================================
+
+# Builds synwave-muxd from the public SYNWAVE-MUX, lets it write an ETI file and an EDI file and send EDI with PFT and
+# Reed-Solomon over the loopback, and reads all three with the analyzers of this repository. Simulated data, no radio.
+
+name: MUX output
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mux-output-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+jobs:
+  analyse:
+    name: Analyse the multiplexer output
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.11"
+      - name: Build the multiplexer
+        run: |
+          git clone --quiet --depth 1 https://github.com/JuanenRac/SYNWAVE-MUX.git "$RUNNER_TEMP/mux"
+          cmake -S "$RUNNER_TEMP/mux" -B "$RUNNER_TEMP/mux-build" -DCMAKE_BUILD_TYPE=Release
+          cmake --build "$RUNNER_TEMP/mux-build" --target synwave-muxd
+      - name: Run it and analyse
+        env:
+          PYTHONPATH: src
+        run: |
+          work="$RUNNER_TEMP/run"
+          mkdir -p "$work"
+          cp "$RUNNER_TEMP/mux/docs/examples/multiplex.conf" "$work/"
+          {
+            echo "multiplex_file = multiplex.conf"
+            echo "eti_file = out.eti"
+            echo "edi_file = out.edi"
+            echo "max_frames = 250"
+            echo "time_stamps = on"
+            echo "udp_enabled = true"
+            echo "udp_address = 127.0.0.1"
+            echo "udp_port = 12000"
+            echo "pft_enabled = true"
+            echo "pft_fec = true"
+            echo "pft_recoverable = 1"
+          } > "$work/muxd.conf"
+          python -m synwave_tools.edi --listen 127.0.0.1:12000 --datagrams 100000 --timeout 10 --strict > "$work/udp.txt" &
+          listener=$!
+          sleep 2
+          "$RUNNER_TEMP/mux-build/synwave-muxd" --config "$work/muxd.conf"
+          status=0
+          wait "$listener" || status=1
+          echo "== UDP with PFT"; cat "$work/udp.txt"
+          echo "== ETI"; python -m synwave_tools.eti "$work/out.eti" --strict || status=1
+          echo "== EDI"; python -m synwave_tools.edi "$work/out.edi" --strict || status=1
+          grep -q "frames (6.000 s)" "$work/udp.txt" || { echo "not all 250 frames arrived over UDP"; status=1; }
+          exit $status
