@@ -13,6 +13,7 @@ from pathlib import Path
 import dab_samples as dab
 from synwave_tools import eti
 from synwave_tools.crc import crc16
+from synwave_tools.frames import Issues
 
 FRAMES = 100
 
@@ -72,6 +73,12 @@ class Eti(unittest.TestCase):
         self.assertEqual(report["result"], "PASS")
         long = analyse(b"".join(dab.eti(i, fic_data=empty) for i in range(FRAMES)))
         self.assertLessEqual({"no-ensemble-label", "sub-channel-not-described", "no-services"}, codes(long))
+
+    def test_each_sub_channel_keeps_its_own_issue(self):
+        issues = Issues()
+        for message in ("sub-channel 1 is silent", "sub-channel 5 is silent", "sub-channel 1 is silent"):
+            issues.add("info", "silent-sub-channel", message)
+        self.assertEqual([entry["count"] for entry in issues.found.values()], [2, 1])
 
     def test_random_bytes_never_raise(self):
         import random

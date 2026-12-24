@@ -39,15 +39,15 @@ class Frame:
 
 
 class Issues:
-    """Problems by code, with how often and where first. Severity is error, warning or info."""
+    """Problems by code and message, with how often and where first. Severity is error, warning or info."""
 
     def __init__(self) -> None:
         self.found: dict[str, dict] = {}
 
     def add(self, severity: str, code: str, message: str, frame: int | None = None, count: int = 1) -> None:
-        entry = self.found.get(code)
+        entry = self.found.get((code, message))
         if entry is None:
-            entry = self.found[code] = {"severity": severity, "code": code, "message": message, "count": 0,
+            entry = self.found[code, message] = {"severity": severity, "code": code, "message": message, "count": 0,
                                         "first_frame": frame}
         entry["count"] += count
 
