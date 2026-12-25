@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+## [0.0.5] - Web player and faster analyzers and receiver
+
 ### Added
 
 - Player (`synwave_tools.player`): a page in eight languages that lists the services of an ETI or EDI stream and plays one in the browser, with its
