@@ -15,7 +15,6 @@ from __future__ import annotations
 
 import argparse
 import re
-import socket
 import sys
 from contextlib import nullcontext
 
@@ -279,6 +278,8 @@ def split(data: bytes):
 
 
 def listen(analyzer: Analyzer, address: str, datagrams: int, timeout: float, ready=None) -> int:
+    import socket  # only here: files do not pay for it
+
     host, _, port = address.rpartition(":")
     received = 0
     with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:

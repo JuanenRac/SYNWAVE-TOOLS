@@ -45,7 +45,7 @@ GPL-3.0-or-later - see LICENSE
 | Technik | Python 3.11+ |
 | Ziel | Entwicklerrechner |
 | Lizenz | GPL-3.0-or-later |
-| Tests | 137 (`unittest`) |
+| Tests | 165 (`unittest`) |
 
 ## 📡 Worum es geht
 

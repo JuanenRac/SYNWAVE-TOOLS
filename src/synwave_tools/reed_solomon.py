@@ -8,6 +8,8 @@ generator roots alpha^1 to alpha^48. Enough to check a chunk and to restore byte
 unknown places are detected, not corrected."""
 from __future__ import annotations
 
+from functools import cache
+
 DATA = 207
 PARITY = 48
 WORD = DATA + PARITY
@@ -22,14 +24,18 @@ for _i in range(255):
     if _value & 0x100:
         _value ^= 0x11D
 
-# Multiplication by alpha^j, one table per syndrome.
-_TIMES = [bytes(0 if v == 0 else _EXP[_LOG[v] + j] for v in range(256)) for j in range(1, PARITY + 1)]
-
-
 def _mul(a: int, b: int) -> int:
     return 0 if a == 0 or b == 0 else _EXP[_LOG[a] + _LOG[b]]
 
 
+# The two tables below are built at the first use: reading a stream without lost fragments needs neither.
+@cache
+def _times() -> list[bytes]:
+    """Multiplication by alpha^j, one table per syndrome."""
+    return [bytes(0 if v == 0 else _EXP[_LOG[v] + j] for v in range(256)) for j in range(1, PARITY + 1)]
+
+
+@cache
 def _feedback() -> tuple[int, ...]:
     """For every feedback byte of the encoder, what it adds to the 48 parity bytes, as one number."""
     generator = [1]  # product of (x + alpha^j), highest power first
@@ -38,16 +44,14 @@ def _feedback() -> tuple[int, ...]:
     return tuple(int.from_bytes(bytes(_mul(f, g) for g in generator[1:]), "big") for f in range(256))
 
 
-_FEEDBACK = _feedback()
-
-
 def parity(data: bytes) -> bytes:
     """The 48 parity bytes of a shortened chunk of at most 207 data bytes."""
     if not 1 <= len(data) <= DATA:
         raise ValueError("a Reed-Solomon chunk holds 1 to 207 bytes")
     register, keep, top = 0, (1 << 8 * PARITY) - 1, 8 * (PARITY - 1)
+    feedback = _feedback()
     for byte in bytes(data) + bytes(DATA - len(data)):
-        register = ((register << 8) & keep) ^ _FEEDBACK[(register >> top) ^ byte]
+        register = ((register << 8) & keep) ^ feedback[(register >> top) ^ byte]
     return register.to_bytes(PARITY, "big")
 
 
@@ -58,7 +62,7 @@ def _word(chunk: bytes, k: int) -> bytes:
 
 def syndromes(word: bytes) -> list[int]:
     out = []
-    for times in _TIMES:
+    for times in _times():
         total = 0
         for byte in word:
             total = times[total] ^ byte

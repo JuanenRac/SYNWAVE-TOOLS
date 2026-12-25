@@ -73,6 +73,24 @@ jobs:
             sed "s|file://ref.eti?type=raw|file://ref-$kind.eti?type=$kind|" reference.mux > $kind.mux
             timeout 60 odr-dabmux $kind.mux > mux.log 2>&1 || { tail -40 mux.log; exit 1; }
           done
+      - name: Time and memory of both on 12 and 120 seconds
+        env:
+          PYTHONPATH: ${{ github.workspace }}/src
+        run: |
+          cd "$RUNNER_TEMP/compare"
+          for i in $(seq 40); do cat synwave.eti; done > long.eti
+          head -c $((500 * 6144)) long.eti > short.eti
+          python -m compileall -q "$GITHUB_WORKSPACE/src"
+          # a report has to come out: a program that fails at once would look fast
+          python -m synwave_tools.inspector short.eti > report.txt || true
+          grep -q '^ETI=' report.txt
+          for name in short long; do
+            for i in 1 2 3; do
+              /usr/bin/time -f "$name etisnoop  %es %MKiB" "$RUNNER_TEMP/etisnoop/etisnoop" -i $name.eti > /dev/null 2>> times.txt || true
+              /usr/bin/time -f "$name inspector %es %MKiB" python -m synwave_tools.inspector $name.eti > /dev/null 2>> times.txt || true
+            done
+          done
+          grep KiB times.txt
       - name: Read them with both and compare
         env:
           PYTHONPATH: src

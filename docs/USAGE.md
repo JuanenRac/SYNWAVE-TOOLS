@@ -83,6 +83,19 @@ identification 0/11, emergency warning 0/15, FIG types 5 and 6) is counted and s
 The workflow `Reference compare` runs it and [etisnoop](https://github.com/Opendigitalradio/etisnoop) on the same files and compares the values both
 name, FIG by FIG. etisnoop is built on the runner from its own repository; nothing of it is part of this one.
 
+## Player
+
+```bash
+python -m synwave_tools.player stream.eti                                   # then open http://127.0.0.1:8081/
+python -m synwave_tools.player udp://127.0.0.1:12000 --web 127.0.0.1:9000   # EDI arriving over UDP
+```
+
+A simple graphical player: a page in eight languages with the services of the stream, a play button, the dynamic label, the slideshow picture and the
+level. It is a command of its own and nothing else starts it. The browser plays the sound (an endless WAV), so no sound library is needed; a stream is
+decoded only while somebody listens. A file is played from its start at its own speed, up to four listeners at once; a network input has one listener.
+DAB+ needs libfaad2 on the computer that runs the player. It listens on 127.0.0.1 unless another address is written, and `--password-file FILE` asks
+for a password (not encryption). It receives no radio.
+
 ## Stream converter
 
 ```bash

@@ -21,6 +21,7 @@ from synwave_tools.frames import Checker, Frame, Stream, text_report
 FRAME_BYTES = 6144
 FSYNC = (0x073AB6, 0xF8C549)
 NULL_TSTA = 0xFFFFFF
+_PADDING = b"\x55" * FRAME_BYTES
 
 
 class FrameError(ValueError):
@@ -65,7 +66,7 @@ def read_frame(data: bytes, tolerant: bool = False) -> tuple[Frame, list[tuple[s
         notes.append(("warning", "no-fic", "the frame has no FIC"))
     tail = start + size + 4  # end of frame: CRC and two reserved bytes
     tsta = int.from_bytes(data[tail + 1:tail + 4], "big")  # ETS 300 799, table C.2: a reserved byte FF comes first
-    if data[tail + 4:].count(0x55) != FRAME_BYTES - tail - 4:
+    if data[tail + 4:] != _PADDING[tail + 4:]:
         notes.append(("warning", "padding", "the bytes after the time stamp are not all 0x55"))
     frame = Frame(count=data[4], count_modulus=250, frame_phase=data[6] >> 5, mode_id=mode_id, stat=data[0],
                   fic=bytes(data[start:start + fic_size]), tsta=None if tsta == NULL_TSTA else tsta,

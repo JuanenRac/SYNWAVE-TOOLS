@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import math
 import struct
+from array import array
 from dataclasses import dataclass
 from operator import mul
 
@@ -95,18 +96,14 @@ class Synthesis:
         weighted = list(map(mul, u, WINDOW))
         return [sum(weighted[j::32]) for j in range(32)]
 
-    def frame(self, blocks: list[list[float]]) -> list[float]:
-        """The 1152 PCM samples of the 36 sets of subband samples of one frame."""
-        return [value for block in blocks for value in self.run(block)]
+    def frame(self, subbands: list[float]) -> list[float]:
+        """The 1152 PCM samples of the 36 sets of 32 subband samples of one frame, one set after another."""
+        return [value for at in range(0, len(subbands), 32) for value in self.run(subbands[at:at + 32])]
 
 
 if np is not None:
     _ARRAY_MATRIX = np.array(_MATRIX).T  # 32 subbands by 64 values
     _ARRAY_WINDOW = np.array(WINDOW).reshape(16, 32)
-    # Term g of the window takes the values made g blocks before, the first half of them when g is even.
-    _AGE = np.arange(16)
-    # Where the 36 blocks by 16 terms by 32 samples are in the 15 old and 36 new rows of 64 values.
-    _WHERE = (15 + np.arange(36)[:, None] - _AGE)[:, :, None] * 64 + (32 * (_AGE % 2))[:, None] + np.arange(32)
 
 
 class ArraySynthesis:
@@ -115,10 +112,17 @@ class ArraySynthesis:
     def __init__(self) -> None:
         self.old = np.zeros((15, 64))  # the last values of the matrix, the oldest first
 
-    def frame(self, blocks: list[list[float]]):
-        values = np.concatenate((self.old, np.array(blocks) @ _ARRAY_MATRIX))
+    def frame(self, subbands: list[float]):
+        blocks = np.frombuffer(array("d", subbands)).reshape(36, 32)
+        values = np.concatenate((self.old, blocks @ _ARRAY_MATRIX))
         self.old = values[36:].copy()
-        return (values.take(_WHERE) * _ARRAY_WINDOW).sum(axis=1).reshape(1152)
+        # Term g of the window takes the values made g blocks before, the first half of them when g is even. The terms are
+        # added in that order, as Synthesis does, on views: nothing is gathered first.
+        out = values[15:51, :32] * _ARRAY_WINDOW[0]
+        for g in range(1, 16):
+            first = 32 * (g % 2)
+            out += values[15 - g:51 - g, first:first + 32] * _ARRAY_WINDOW[g]
+        return out.reshape(1152)
 
 
 def _pcm(channels: list) -> bytes:
@@ -187,20 +191,49 @@ class _Bits:
         return self.value >> (self.length - end) & ((1 << count) - 1)
 
 
+def _crc_table() -> tuple[int, ...]:
+    out = []
+    for byte in range(256):
+        register = byte << 8
+        for _ in range(8):
+            register = ((register << 1) ^ 0x8005) if register & 0x8000 else register << 1
+        out.append(register & 0xFFFF)
+    return tuple(out)
+
+
+_CRC = _crc_table()
+
+
 def frame_crc(data: bytes, bits: int) -> int:
     """The CRC of ISO/IEC 11172-3: header bytes 3 and 4, then the bit allocation and scale factor selection (`bits`)."""
     register = 0xFFFF
-    for start, count in ((16, 16), (48, bits)):
-        for i in range(start, start + count):
-            top = (register >> 15) ^ (data[i // 8] >> (7 - i % 8) & 1)
-            register = (register << 1) & 0xFFFF
-            if top:
-                register ^= 0x8005
+    whole = 6 + bits // 8
+    for byte in data[2:4] + data[6:whole]:
+        register = ((register << 8) & 0xFFFF) ^ _CRC[(register >> 8) ^ byte]
+    for i in range(8 * whole, 48 + bits):
+        top = (register >> 15) ^ (data[i // 8] >> (7 - i % 8) & 1)
+        register = (register << 1) & 0xFFFF
+        if top:
+            register ^= 0x8005
     return register
 
 
-def subband_samples(frame: bytes, header: Header) -> list[list[list[float]]]:
-    """36 sets of 32 subband samples for each channel. ValueError when the frame cannot be read."""
+def _requantised(code: int, steps: int) -> float:
+    return (2 * code + 1 - steps) / steps
+
+
+def _triples(steps: int) -> tuple[tuple[float, float, float], ...]:
+    """The three samples of every code that carries three at once."""
+    return tuple((_requantised(code % steps, steps), _requantised(code // steps % steps, steps),
+                  _requantised(code // steps // steps % steps, steps)) for code in range(1 << GROUPED[steps]))
+
+
+_TRIPLES = {steps: _triples(steps) for steps in GROUPED}
+
+
+def subband_samples(frame: bytes, header: Header) -> list[list[float]]:
+    """For each channel the 36 sets of 32 subband samples, one set after another. ValueError when the frame cannot be
+    read."""
     table, channels = header.table, header.channels
     limit = len(table)
     bound = min(header.bound, limit)
@@ -229,26 +262,38 @@ def subband_samples(frame: bytes, header: Header) -> list[list[list[float]]]:
                 raise ValueError("a scale factor that the standard does not have")
             parts = (sent, (sent[0], sent[0], sent[-1]), sent * 3, (sent[0], sent[-1], sent[-1]))[kind]
             scales[ch][sb] = [SCALE[i] for i in parts]
-    out = [[[0.0] * 32 for _ in range(36)] for _ in range(channels)]
+    # What is sent, in order: (bits of one read, codes of three, steps, where it goes).
+    coded = []
+    for sb in range(limit):
+        for ch in range(channels if sb < bound else 1):
+            steps = levels[ch][sb]
+            if not steps:
+                continue
+            targets = [(target * 1152 + sb, scales[target][sb]) for target in ([ch] if sb < bound else range(channels))]
+            grouped = _TRIPLES.get(steps)
+            coded.append((GROUPED[steps] if grouped else 3 * steps.bit_length(), grouped, steps, targets))
+    out = [0.0] * (1152 * channels)
+    value, length, at = bits.value, bits.length, bits.at  # read here: a call for every code costs more than the rest
     for granule in range(12):
-        for sb in range(limit):
-            for ch in range(channels if sb < bound else 1):
-                steps = levels[ch][sb]
-                if not steps:
-                    continue
-                if steps in GROUPED:
-                    code, codes = bits.read(GROUPED[steps]), []
-                    for _ in range(3):
-                        code, one = divmod(code, steps)
-                        codes.append(one)
-                else:
-                    codes = [bits.read(steps.bit_length()) for _ in range(3)]
-                values = [(2 * c + 1 - steps) / steps for c in codes]
-                for target in ([ch] if sb < bound else range(channels)):
-                    scale = scales[target][sb][granule // 4]
-                    for i in range(3):
-                        out[target][3 * granule + i][sb] = values[i] * scale
-    return out
+        part, row = granule // 4, 96 * granule
+        for width, grouped, steps, targets in coded:
+            at += width
+            if at > length:
+                raise ValueError("the frame ends before its audio does")
+            code = value >> (length - at) & ((1 << width) - 1)
+            if grouped:
+                first, second, third = grouped[code]
+            else:
+                one = steps.bit_length()
+                first = (2 * (code >> 2 * one) + 1 - steps) / steps
+                second = (2 * (code >> one & steps) + 1 - steps) / steps
+                third = (2 * (code & steps) + 1 - steps) / steps
+            for offset, scale in targets:
+                factor, place = scale[part], offset + row
+                out[place] = first * factor
+                out[place + 32] = second * factor
+                out[place + 64] = third * factor
+    return [out[ch * 1152:(ch + 1) * 1152] for ch in range(channels)]
 
 
 class Decoded:
@@ -344,7 +389,7 @@ class Reader:
                 out.problem("error", "frame-damaged", str(error))
                 out.counts["frames_muted"] += 1
                 out.pads.gap()
-                samples = [[[0.0] * 32 for _ in range(36)] for _ in range(header.channels)]
+                samples = [[0.0] * 1152 for _ in range(header.channels)]
             else:
                 end = header.size - 2 - header.scale_crc_bytes
                 out.pads.feed(frame[6:end] + frame[-2:])

@@ -4,6 +4,19 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+### Added
+
+- Player (`synwave_tools.player`): a page in eight languages that lists the services of an ETI or EDI stream and plays one in the browser, with its
+  label, picture and level. A separate command (nothing starts it), local unless an address is written, optional password.
+- Workflow `Reference compare`: prints the time and memory of the inspector and of etisnoop on the same streams.
+
+### Changed
+
+- Analyzers several times faster with the same reports: the CRC is computed by the standard library (`binascii`), a FIG that repeats is decoded once,
+  and less is loaded at start.
+- Software receiver: less processor time with the same sound: faster layer II reading and synthesis, level meter with NumPy when the system has it,
+  and Reed-Solomon of DAB+ checks the parity first (Fire code from a table).
+
 ## [0.0.4] - Reception of EDI and ETI and multicast of each service
 
 - README (eight languages) and architecture page: what the repository does today and the current number of automated tests.

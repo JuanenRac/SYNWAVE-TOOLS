@@ -6,8 +6,6 @@
 """What the ETI and EDI analyzers share: a logical frame, the checks over a series of them and the report."""
 from __future__ import annotations
 
-from dataclasses import dataclass, field
-
 from synwave_tools.fic import CAPACITY_UNITS, FIB_BYTES, UEP_TABLE, Ensemble, eep_capacity_units
 
 TICKS_PER_SECOND = 16_384_000      # unit of the time stamps
@@ -16,28 +14,28 @@ LABEL_FRAMES = 84                  # about two seconds: by then every label and 
 NOTE = "Analysis of a data stream. It says nothing about radio signals or hardware."
 
 
-@dataclass
+# Plain classes: `dataclasses` alone would take longer to import than a short stream takes to analyze.
 class Stream:
-    scid: int
-    sad: int
-    tpl: int
-    data: bytes
+    __slots__ = ("scid", "sad", "tpl", "data")
+
+    def __init__(self, scid: int, sad: int, tpl: int, data: bytes) -> None:
+        self.scid, self.sad, self.tpl, self.data = scid, sad, tpl, data
 
 
-@dataclass
 class Frame:
-    count: int                    # frame count as carried (modulo 250 in ETI, modulo 5000 in EDI)
-    count_modulus: int
-    frame_phase: int
-    mode_id: int
-    stat: int
-    fic: bytes
-    streams: list = field(default_factory=list)
-    tsta: int | None = None
-    seconds: int | None = None    # seconds since 2000 (EDI only)
-    utco: int = 0
-    mnsc: int | None = None       # multiplex network signalling channel
-    sync: int | None = None       # synchronisation word it had (ETI only)
+    """One logical frame. `count` is the frame count as carried (modulo 250 in ETI, modulo 5000 in EDI), `seconds` those
+    since 2000 (EDI only), `mnsc` the multiplex network signalling channel, `sync` the synchronisation word (ETI only)."""
+
+    __slots__ = ("count", "count_modulus", "frame_phase", "mode_id", "stat", "fic", "streams", "tsta", "seconds", "utco",
+                 "mnsc", "sync")
+
+    def __init__(self, count: int, count_modulus: int, frame_phase: int, mode_id: int, stat: int, fic: bytes,
+                 streams: list | None = None, tsta: int | None = None, seconds: int | None = None, utco: int = 0,
+                 mnsc: int | None = None, sync: int | None = None) -> None:
+        self.count, self.count_modulus, self.frame_phase = count, count_modulus, frame_phase
+        self.mode_id, self.stat, self.fic = mode_id, stat, fic
+        self.streams = [] if streams is None else streams
+        self.tsta, self.seconds, self.utco, self.mnsc, self.sync = tsta, seconds, utco, mnsc, sync
 
 
 class Issues:
