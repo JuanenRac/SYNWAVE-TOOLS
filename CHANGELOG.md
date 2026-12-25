@@ -4,6 +4,9 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- Native receiver `synwave-rx` (`src/native`, C): ETI(NI) and EDI in, DAB layer II and DAB+ (libfaad2 when installed) out as WAV or raw samples,
+  dynamic label and slideshow, also from a pipe. A separate program that nothing starts by itself; the receiver in Python stays as it is.
+
 - Screenshots of the README taken again from the current programs.
 
 - README (eight languages): the player in a web browser.
