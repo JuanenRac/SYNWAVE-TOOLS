@@ -11,6 +11,9 @@ All notable changes to this project are documented here.
 
 - CI: `synwave-rx` is built and tested with the sanitizers on x86-64 and ARM64, and compared with the Python receiver and `dablin` through the real libfaad2.
 
+- Inspector and EDI analyzer: an EDI file is read a block at a time, so the memory no longer grows with its size; the inspector with only a file
+  does not load the option parser.
+
 - Screenshots of the README taken again from the current programs.
 
 - README (eight languages): the player in a web browser.
