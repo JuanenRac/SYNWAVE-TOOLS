@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- Package build (started by hand): the tools part of the compute module as a package that, once signed and published with a release, Studio can install and take back.
+
 - Screenshots of the README taken again from the current programs.
 
 - README (eight languages): the player in a web browser.
