@@ -12,4 +12,6 @@ A command that reads the manifest of every SYNWAVE checkout next to it and repor
 
 The converter also reads and writes ETI(NA), MPEG transport streams and ZeroMQ. Its servers listen on this computer only unless an address is written, and can ask for a password (off unless set; it is not encryption). Tried on simulated data only.
 
+A player (`python -m synwave_tools.player`, from release 0.0.5) shows the services of an ETI or EDI stream in a web page in eight languages and plays one in the browser, with its label, picture and level. Nothing starts it by itself and it listens on this computer only unless an address is written; a password can be asked for.
+
 ![Architecture](../images/architecture.svg)

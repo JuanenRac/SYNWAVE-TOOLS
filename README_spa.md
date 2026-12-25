@@ -45,7 +45,7 @@ GPL-3.0-or-later - see LICENSE
 | Tecnología | Python 3.11+ |
 | Destino | Equipo de desarrollo |
 | Licencia | GPL-3.0-or-later |
-| Pruebas | 137 (`unittest`) |
+| Pruebas | 165 (`unittest`) |
 
 ## 📡 Qué es
 
@@ -66,6 +66,8 @@ Ningún componente del producto depende de ellas en ejecución.
 Un comando que lee el manifiesto de cada copia de SYNWAVE junto a él e informa de versiones y problemas, con pruebas. Tiene además una calculadora del plan de frecuencias y un comprobador de registros contra el esquema de SYNWAVE-CORE. Dos analizadores leen flujos DAB ETI(NI) y EDI; no comparten nada con el código que genera los flujos, así que pueden comprobarlo. Un lector de audio toma un subcanal de ETI o EDI: el sonido DAB a WAV, las supertramas de audio y las unidades de acceso DAB+ (el sonido AAC solo con un decodificador que usted aporte), la etiqueta dinámica y las diapositivas. Un inspector de flujos recorre ETI o EDI y da todo lo que dice la FIC (servicios, etiquetas, componentes, protección, señalización), cada cuánto llega cada FIG y los errores, en texto o JSON; en CI su lectura se compara con la de etisnoop. Un receptor por software (sin radio) lista los servicios de un flujo ETI o EDI y saca el sonido de uno a WAV o a la salida estándar (el AAC de DAB+ mediante la libfaad2 del sistema), con su etiqueta, sus diapositivas y un medidor de nivel. Un conversor de flujos recibe, convierte, corta, graba y reproduce ETI (raw, streamed, framed) y EDI (AF y PFT con protección contra errores) por ficheros, UDP, TCP y WebSocket con el ritmo del multiplex, y un buscador nombra los servidores EDI de la red local; en CI se comprueba contra odr-dabmux, dablin y odr-dabmod.
 
 El conversor lee y escribe también ETI(NA), flujos de transporte MPEG y ZeroMQ. Sus servidores solo escuchan en el propio equipo salvo que se escriba una dirección, y pueden pedir contraseña (apagado salvo que se configure; no es cifrado). Probado solo con datos simulados.
+
+Un reproductor (`python -m synwave_tools.player`, desde la versión 0.0.5) muestra en una página web en ocho idiomas los servicios de un flujo ETI o EDI y reproduce uno en el navegador, con su texto, su imagen y su nivel. Nada lo arranca solo y escucha únicamente en esta máquina salvo que se escriba una dirección; se le puede pedir contraseña.
 
 ## 📸 Capturas de pantalla
 

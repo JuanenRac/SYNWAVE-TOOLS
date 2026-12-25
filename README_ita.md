@@ -45,7 +45,7 @@ GPL-3.0-or-later - see LICENSE
 | Tecnologie | Python 3.11+ |
 | Destinazione | Postazione di sviluppo |
 | Licenza | GPL-3.0-or-later |
-| Test | 137 (`unittest`) |
+| Test | 165 (`unittest`) |
 
 ## 📡 Che cos'è
 
@@ -66,6 +66,8 @@ Nessun componente del prodotto dipende da essi in esecuzione.
 Un comando che legge il manifesto di ogni copia SYNWAVE accanto e segnala versioni e problemi, con test. Ha anche un calcolatore del piano di frequenze e un controllo dei record di log rispetto allo schema di SYNWAVE-CORE. Due analizzatori leggono flussi DAB ETI(NI) ed EDI; non condividono nulla con il codice che produce i flussi, quindi possono verificarlo. Un lettore audio prende un sottocanale da ETI o EDI: il suono DAB in WAV, le supertrame audio e le unità di accesso DAB+ (il suono AAC solo con un decodificatore fornito da voi), l'etichetta dinamica e lo slideshow. Un ispettore dei flussi percorre ETI o EDI e riporta tutto ciò che dice il FIC (servizi, etichette, componenti, protezione, segnalazione), la frequenza di ogni FIG e gli errori, come testo o JSON; in CI la sua lettura è confrontata con quella di etisnoop. Un ricevitore software (senza radio) elenca i servizi di un flusso ETI o EDI e ne porta uno in WAV o sullo standard output (l'AAC del DAB+ tramite la libfaad2 del sistema), con etichetta, slideshow e misuratore di livello. Un convertitore di flussi riceve, converte, taglia, registra e riproduce ETI (raw, streamed, framed) ed EDI (AF e PFT con protezione dagli errori) su file, UDP, TCP e WebSocket al ritmo del multiplex, e un cercatore elenca i server EDI della rete locale; in CI è verificato contro odr-dabmux, dablin e odr-dabmod.
 
 Il convertitore legge e scrive anche ETI(NA), flussi di trasporto MPEG e ZeroMQ. I suoi server ascoltano solo su questo computer se non si scrive un indirizzo, e possono chiedere una password (spenta se non impostata; non è cifratura). Provato solo con dati simulati.
+
+Un riproduttore (`python -m synwave_tools.player`, dalla versione 0.0.5) mostra in una pagina web in otto lingue i servizi di un flusso ETI o EDI e ne riproduce uno nel browser, con testo, immagine e livello. Nulla lo avvia da solo e ascolta solo su questa macchina finché non si scrive un indirizzo; si può richiedere una password.
 
 ## 📸 Schermate
 
