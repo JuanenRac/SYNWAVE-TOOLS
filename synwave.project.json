@@ -2,7 +2,7 @@
   "schema_version": "1.0",
   "ecosystem": "SYNWAVE",
   "name": "SYNWAVE-TOOLS",
-  "version": "0.0.4",
+  "version": "0.0.5",
   "role": "Validators, diagnostics and helpers",
   "stack": "Python 3.11+",
   "technologies": [
@@ -15,7 +15,7 @@
   "hardware_bound": false,
   "family": "Support",
   "parent": "SYNWAVE-CORE",
-  "native_version": "0.0.4",
+  "native_version": "0.0.5",
   "build": "python -m unittest discover -s tests",
   "notes": "Reads the manifests of the SYNWAVE checkouts and reports problems, plans frequencies and checks log records. Nothing has run on SYNWAVE hardware."
 }

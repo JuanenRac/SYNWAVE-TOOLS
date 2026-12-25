@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "synwave-tools"
-version = "0.0.4"
+version = "0.0.5"
 description = "Developer tools of SYNWAVE"
 requires-python = ">=3.11"
 license = "GPL-3.0-or-later"
