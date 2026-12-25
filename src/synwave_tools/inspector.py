@@ -17,7 +17,6 @@ Exit code 0 without errors, 1 with errors (with --strict also with warnings), 2 
 """
 from __future__ import annotations
 
-import argparse
 import datetime
 import io
 import json
@@ -369,7 +368,7 @@ def inspect(data_source, inspector: Inspector, extract: int | None = None, out=N
     source.seek(start)
     if kind == "edi":
         analyzer = EdiInspector(inspector, extract, out)
-        for piece in edi.split(source.read()):
+        for piece in edi.split_file(source):
             analyzer.feed(piece)
             if limit is not None and inspector.frames >= limit:
                 break
@@ -465,7 +464,22 @@ def listing(report: dict, carousel: bool) -> str:
                      for number, fibs in frames.items())
 
 
-def main(arguments: list[str] | None = None) -> int:
+class _Plain:
+    """The options of the command with only a file: argparse and what it loads are then left out."""
+
+    listen = connect = fig = frames = extract = None
+    json = strict = figs = carousel = ignore_errors = fic = False
+    datagrams, bytes, timeout = 500, 1_000_000, 5.0
+
+    def __init__(self, stream: str) -> None:
+        self.stream = stream
+
+
+def _options(arguments: list[str]):
+    if len(arguments) == 1 and arguments[0] and not arguments[0].startswith("-"):
+        return _Plain(arguments[0])
+    import argparse
+
     parser = argparse.ArgumentParser(prog="python -m synwave_tools.inspector",
                                      description="Inspect a DAB ETI(NI) or EDI stream.")
     parser.add_argument("stream", nargs="?", help="file of the stream, or - for standard input")
@@ -487,6 +501,11 @@ def main(arguments: list[str] | None = None) -> int:
     options = parser.parse_args(arguments)
     if [options.stream, options.listen, options.connect].count(None) != 2:
         parser.error("give a file, --listen or --connect")
+    return options
+
+
+def main(arguments: list[str] | None = None) -> int:
+    options = _options(sys.argv[1:] if arguments is None else list(arguments))
     try:
         ident = int(options.extract[0]) if options.extract else None
         inspector = Inspector(listing=options.figs or options.carousel or bool(options.fig),

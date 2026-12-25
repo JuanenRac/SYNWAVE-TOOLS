@@ -4,6 +4,9 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- Inspector and EDI analyzer: an EDI file is read a block at a time, so the memory no longer grows with its size; the inspector with only a file
+  does not load the option parser.
+
 - Screenshots of the README taken again from the current programs.
 
 - README (eight languages): the player in a web browser.
