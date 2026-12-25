@@ -36,6 +36,26 @@ def _mul(a: int, b: int) -> int:
     return 0 if a == 0 or b == 0 else _EXP[_LOG[a] + _LOG[b]]
 
 
+def _feedback() -> tuple[int, ...]:
+    """For every feedback byte of the encoder, what it adds to the 10 parity bytes, as one number."""
+    generator = [1]  # product of (x + alpha^j), highest power first
+    for j in range(PARITY):
+        generator = [a ^ _mul(b, _EXP[j]) for a, b in zip(generator + [0], [0] + generator)]
+    return tuple(int.from_bytes(bytes(_mul(f, g) for g in generator[1:]), "big") for f in range(256))
+
+
+_FEEDBACK = _feedback()
+
+
+def _intact(word) -> bool:
+    """True when the parity of the first 110 bytes is the last 10: then every syndrome is zero. It costs one table step a
+    byte instead of ten."""
+    register, keep, top, feedback = 0, (1 << 8 * PARITY) - 1, 8 * (PARITY - 1), _FEEDBACK
+    for byte in word[:DATA]:
+        register = ((register << 8) & keep) ^ feedback[(register >> top) ^ byte]
+    return register.to_bytes(PARITY, "big") == word[DATA:]
+
+
 def _syndromes(word) -> list[int]:
     out = []
     for times in _TIMES:
@@ -57,6 +77,8 @@ def _value_at(poly: list[int], x: int) -> int:
 def correct(word: bytearray) -> int | None:
     """Corrects one code word of 120 bytes in place. The number of bytes changed, or None (word untouched) when more
     are wrong than the code can correct."""
+    if len(word) == WORD and _intact(word):
+        return 0
     s = _syndromes(word)
     if not any(s):
         return 0
@@ -101,14 +123,24 @@ def correct(word: bytearray) -> int | None:
     return length
 
 
+def _fire_table() -> tuple[int, ...]:
+    out = []
+    for byte in range(256):
+        value = byte << 8
+        for _ in range(8):
+            value = ((value << 1) ^ 0x782F) if value & 0x8000 else value << 1
+        out.append(value & 0xFFFF)
+    return tuple(out)
+
+
+_FIRE = _fire_table()
+
+
 def fire_code(data) -> int:
     """(x^11 + 1)(x^5 + x^3 + x^2 + x + 1), register preset to zero."""
     value = 0
     for byte in data:
-        value ^= byte << 8
-        for _ in range(8):
-            value = ((value << 1) ^ 0x782F) if value & 0x8000 else value << 1
-            value &= 0xFFFF
+        value = ((value << 8) & 0xFFFF) ^ _FIRE[(value >> 8) ^ byte]
     return value
 
 

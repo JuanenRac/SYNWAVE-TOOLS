@@ -21,7 +21,6 @@ import argparse
 import datetime
 import io
 import json
-import socket
 import sys
 from contextlib import nullcontext
 
@@ -34,6 +33,7 @@ MAX_ENTRIES = 2048      # different entries kept of one kind of FIG
 MAX_LISTED = 200_000    # FIGs kept for --figs and --carousel
 SECOND_FRAMES = 1000 / 24
 FIG00_PERIOD = 4        # frames between two FIG 0/0 in transmission mode I
+MAX_CACHED = 4096       # different FIGs whose decoding is kept: the carousel sends the same ones over and over
 
 
 def fig_blocks(fib: bytes):
@@ -62,6 +62,7 @@ class Inspector(Checker):
         self.rates: dict[str, dict] = {}
         self.listed: list[dict] = []
         self.fibs = self.bad_fibs = 0
+        self._decoded: dict[tuple, dict] = {}
         self.mnsc_frames = 0
 
     # ----- reading -----
@@ -82,7 +83,13 @@ class Inspector(Checker):
                     self._fig(kind, data, number, index)
 
     def _fig(self, kind: int, data: bytes, frame: int, fib: int) -> None:
-        decoded = figs.decode(kind, bytes(data))
+        key = (kind, bytes(data))
+        decoded = self._decoded.get(key)
+        repeated = decoded is not None  # already decoded and remembered; the report never changes a decoded FIG
+        if not repeated:
+            decoded = figs.decode(kind, key[1])
+            if len(self._decoded) < MAX_CACHED:
+                self._decoded[key] = decoded
         name = decoded["fig"]
         rate = self.rates.get(name)
         if rate is None:
@@ -98,7 +105,7 @@ class Inspector(Checker):
             self._label(decoded)
         elif kind == 2:
             self._segment(decoded)
-        else:
+        elif not repeated or name == "0/10":  # of the time, the first and the last are kept
             self._remember(name, decoded)
 
     def _remember(self, name: str, decoded: dict) -> None:
@@ -383,6 +390,8 @@ def _edi_report(analyzer: EdiInspector) -> dict:
 
 def connect(analyzer: EdiInspector, address: str, limit: int, timeout: float) -> None:
     """Reads EDI from a TCP server until it closes, `limit` bytes have arrived or nothing comes for `timeout` seconds."""
+    import socket  # only here: files do not pay for it
+
     host, _, port = address.rpartition(":")
     data = bytearray()
     with socket.create_connection((host or "127.0.0.1", int(port)), timeout=timeout) as sock:

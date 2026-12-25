@@ -115,17 +115,24 @@ class Meter:
         self.in_window = 0.0
 
     def add(self, pcm: bytes, rate: int, channels: int) -> None:
-        values = array("h", pcm)
-        if sys.byteorder == "big":
-            values.byteswap()
+        if mp2.np is None:
+            values = array("h", pcm)
+            if sys.byteorder == "big":
+                values.byteswap()
+        else:
+            values = mp2.np.frombuffer(pcm, "<i2")
         if len(self.total) != channels:
             self.total = [[0, 0, 0] for _ in range(channels)]
             self.window = [[0, 0, 0] for _ in range(channels)]
         for channel in range(channels):
             samples = values[channel::channels]
-            if not samples:
+            if not len(samples):
                 continue
-            peak, squares = max(map(abs, samples)), sum(map(mul, samples, samples))
+            if mp2.np is None:
+                peak, squares = max(map(abs, samples)), sum(map(mul, samples, samples))
+            else:  # the same whole numbers, added in C
+                wide = samples.astype(mp2.np.int64)
+                peak, squares = int(mp2.np.abs(wide).max()), int(wide @ wide)
             for entry in (self.total[channel], self.window[channel]):
                 entry[0] = max(entry[0], peak)
                 entry[1] += squares
@@ -153,6 +160,13 @@ class Meter:
 
 
 # Sound out ----------------------------------------------------------------------------------------
+
+def wav_header(rate: int, channels: int) -> bytes:
+    """The header of a WAV of 16 bit samples whose length is not known in advance: the largest one, as programs that write
+    WAV to a pipe do."""
+    return struct.pack("<4sI4s4sIHHIIHH4sI", b"RIFF", 0xFFFFFFFF, b"WAVE", b"fmt ", 16, 1, channels, rate,
+                       rate * channels * 2, channels * 2, 16, b"data", 0xFFFFFFFF)
+
 
 class Sound:
     """Writes the samples to a WAV file, to standard output as WAV, or as raw samples. It keeps the rate and channels
@@ -192,9 +206,7 @@ class Sound:
     def _open(self, rate: int, channels: int) -> None:
         if self.wav == "-":
             self.stream = sys.stdout.buffer
-            # The length is not known in advance: the largest one, as programs that write WAV to a pipe do.
-            self.stream.write(struct.pack("<4sI4s4sIHHIIHH4sI", b"RIFF", 0xFFFFFFFF, b"WAVE", b"fmt ", 16, 1, channels,
-                                          rate, rate * channels * 2, channels * 2, 16, b"data", 0xFFFFFFFF))
+            self.stream.write(wav_header(rate, channels))
         elif self.wav:
             self.wave = wave.open(self.wav, "wb")
             self.wave.setnchannels(channels)

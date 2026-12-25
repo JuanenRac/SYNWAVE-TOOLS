@@ -13,6 +13,8 @@ build-test.bat       # Windows
 | `test_decoder.py` | DAB+ reader: Reed-Solomon, damaged super frames, labels, DL Plus and slideshow, built by `dabplus_samples.py`; random input |
 | `test_audio.py` | DAB sound against a plain coder in `mp2_samples.py`, label and slideshow in layer II frames, LOAS framing, the external AAC command |
 | `test_receiver.py` | software receiver: list, choice, sound, level meter, missing frames, EDI, standard output (no AAC decoder: a stand-in) |
+| `test_player.py` | the page of the player: list, sound as WAV, what is refused, password |
+| `test_fast_paths.py` | the shorter ways of the analyzers and the receiver against the long ones |
 | `test_convert.py` | stream converter: every format and back, PFT with lost fragments, cuts, rhythm, UDP, TCP, WebSocket, EDI finder |
 | `test_records.py` | check of record files |
 | `test_inspector.py` | every FIG the inspector decodes (`fig_samples.py`), cut and random input, containers, FIC dump, EDI over TCP |
