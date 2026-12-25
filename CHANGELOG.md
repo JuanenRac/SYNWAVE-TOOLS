@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- Screenshots of the README taken again from the current programs.
+
 - README (eight languages): the player in a web browser.
 
 ## [0.0.5] - Web player and faster analyzers and receiver
