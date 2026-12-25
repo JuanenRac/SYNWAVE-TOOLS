@@ -146,6 +146,45 @@ the seconds count from 0, which is not the time of day. Frames that cannot be re
 input, 1 with them or when no frame was written, 2 when it cannot be done. The signalling channel of the ETI(NA) layer is not read, and the
 1 544 kbit/s form of ETI(NA) is not handled.
 
+## Reception page and service multicast
+
+```bash
+python -m synwave_tools.reception udp://:12000 --web                                  # the page, on this computer
+python -m synwave_tools.reception udp://239.1.2.3:12000 --multicast --send "Radio One" --announce --sdp out
+python -m synwave_tools.reception stream.edi --multicast --all --format pcm
+python -m synwave_tools.reception udp://:12000 --web --web-control --settings reception.json --password-file pass.txt
+```
+
+It receives EDI (or ETI(NI)) without end, from a file, `-`, `udp://`, `tcp://` or `tcp-listen://`, and does two things, **both off unless
+asked for**:
+
+- **The page** (`--web [ADDRESS:PORT]`, `127.0.0.1:8080` without it): state of the reception, AF and PFT counters, problems, ensemble, services with
+  their dynamic label and picture, and the group of each service, in eight languages. It is read only unless `--web-control` lets it change the
+  switches. Labels and pictures are read for the services being sent; `--labels` reads them for every service.
+- **Multicast** (`--multicast`, and `--send NAME|SID` or `--all`): one RTP group for each audio service, the first at `--group` (239.69.10.1) and the
+  others at the following addresses, port `--port` (5004), TTL 1. Only multicast addresses are accepted.
+
+| `--format` | What each group carries |
+|---|---|
+| `coded` (default) | the audio as received, not decoded: DAB layer II as payload type 14 (RFC 2250), DAB+ as MP4A-LATM, payload type 96 (RFC 3016) |
+| `pcm` | L16, payload type 97, 5 ms packets, at the rate and channels of the service; DAB+ needs libfaad2 |
+
+`--sdp DIR` writes an SDP file for each service being sent (a player opens it); `--announce` also says it with SAP to `224.2.127.254:9875`, and takes
+it back at the end. The `pcm` groups can feed SYNWAVE-MEDIA (`input = rtp:239.69.10.1:5004`, `input_format = s16`, its sample rate and channels;
+DAB+ sound comes in bursts of 120 ms from the decoder and leaves paced, so keep `target_ms` at 200 or more).
+
+The switches are also in the file of `--settings`, which the page saves; options of the command line win at start:
+
+```json
+{"multicast": false, "format": "coded", "group": "239.69.10.1", "port": 5004, "ttl": 1, "interface": "",
+ "announce": false, "read_labels": false,
+ "services": {"4001": {"send": true, "group": "239.69.20.1", "port": 5004}}}
+```
+
+The page can switch the sending, the announcement, the reading of labels, the form and each service; groups, port and TTL are written in the file
+or the command line. The password of the page is HTTP Basic, not encryption. Nothing here reads a radio or transmits. Tried on simulated streams only;
+no player or network equipment has been measured.
+
 ## Finding EDI servers
 
 ```bash

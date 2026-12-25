@@ -4,6 +4,13 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+### Added
+
+- A reception command (`synwave_tools.reception`) that receives EDI or ETI without end and serves a page in eight languages with the state, the
+  counters, the problems and the services with their label and picture (off unless `--web`; read only unless `--web-control`; optional password).
+- Service multicast: one RTP group for each audio service, as received (MPA or MP4A-LATM) or decoded to L16, with SDP files and SAP
+  announcements. All of it is off unless switched on, in the command line, the settings file or the page.
+
 ## [0.0.4] - Stream converter for ETI, transport streams and ZeroMQ
 
 - README (eight languages) and architecture page: what the repository does today and the current number of automated tests.
