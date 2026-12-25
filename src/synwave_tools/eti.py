@@ -11,7 +11,6 @@ Exit code 0 without errors, 1 with errors (with --strict also with warnings), 2 
 """
 from __future__ import annotations
 
-import argparse
 import json
 import sys
 
@@ -125,6 +124,8 @@ def finish(report: dict, as_json: bool, strict: bool) -> int:
 
 
 def main(arguments: list[str] | None = None) -> int:
+    import argparse  # only here: the inspector uses this module and does not always need it
+
     parser = argparse.ArgumentParser(prog="python -m synwave_tools.eti", description="Analyse an ETI(NI) stream.")
     parser.add_argument("stream", help="file of 6144-byte frames, or - for standard input")
     parser.add_argument("--json", action="store_true", help="machine readable report")

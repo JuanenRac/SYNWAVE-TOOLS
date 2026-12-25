@@ -13,7 +13,6 @@ Exit code 0 without errors, 1 with errors (with --strict also with warnings), 2 
 """
 from __future__ import annotations
 
-import argparse
 import re
 import sys
 from contextlib import nullcontext
@@ -277,6 +276,42 @@ def split(data: bytes):
         at = end
 
 
+def split_file(source, block: int = 1 << 16):
+    """The pieces of `split` from an open binary file, read a block at a time: the file is never held whole."""
+    data = bytearray()
+    searched = 0  # bytes of a damaged piece already searched for the next mark
+    while True:
+        more = source.read(block)
+        if not more:
+            yield from split(bytes(data))
+            return
+        data += more
+        at = 0
+        while len(data) - at >= 14:  # enough for the header of either kind
+            size = 0
+            if data[at:at + 2] == b"AF":
+                length = int.from_bytes(data[at + 2:at + 6], "big")
+                size = 12 + length if length <= MAX_AF_PAYLOAD else 0
+            elif data[at:at + 2] == b"PF":
+                flags = data[at + 10] << 8 | data[at + 11]
+                size = 14 + (2 if flags & 0x8000 else 0) + (4 if flags & 0x4000 else 0) + (flags & 0x3FFF)
+            if size:
+                if at + size > len(data):
+                    break  # the rest of it is still to be read
+                end = at + size
+            else:
+                mark = _MARK.search(data, max(at + 1, searched - 1))
+                if mark is None:
+                    searched = len(data)
+                    break
+                end = mark.start()
+            yield bytes(data[at:end])
+            at = end
+            searched = 0
+        del data[:at]
+        searched = max(searched - at, 0)
+
+
 def listen(analyzer: Analyzer, address: str, datagrams: int, timeout: float, ready=None) -> int:
     import socket  # only here: files do not pay for it
 
@@ -301,6 +336,8 @@ def listen(analyzer: Analyzer, address: str, datagrams: int, timeout: float, rea
 
 
 def main(arguments: list[str] | None = None) -> int:
+    import argparse  # only here: the inspector uses this module and does not always need it
+
     parser = argparse.ArgumentParser(prog="python -m synwave_tools.edi", description="Analyse an EDI stream.")
     parser.add_argument("stream", nargs="?", help="file of AF packets and PFT fragments")
     parser.add_argument("--listen", metavar="ADDRESS:PORT", help="take UDP datagrams instead of a file; without ADDRESS, 127.0.0.1 (0.0.0.0: every interface)")
@@ -320,7 +357,7 @@ def main(arguments: list[str] | None = None) -> int:
                 listen(analyzer, options.listen, options.datagrams, options.timeout)
             else:
                 with open(options.stream, "rb") as source:
-                    for piece in split(source.read()):
+                    for piece in split_file(source):
                         analyzer.feed(piece)
             report = analyzer.report()  # closes the PFT packets still waiting, which may write more
     except (OSError, ValueError) as error:
