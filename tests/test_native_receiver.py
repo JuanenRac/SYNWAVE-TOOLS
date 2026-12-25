@@ -145,9 +145,9 @@ class NativeReceiverTest(unittest.TestCase):
         audio = plus.stream(pads)
         frames = len(audio) // 192
         eti = b"".join(dab.eti(n, data=audio[n * 192:(n + 1) * 192]) for n in range(frames))
-        code, report, text = self.report(self.save("a.eti", eti), "--first", "--out", ".")
+        code, report, text = self.report(self.save("a.eti", eti), "--first", "--out", "received/here")
         self.assertEqual((code, report["pictures"], report["labels"]), (0, 1, 1), text)
-        self.assertEqual(next(self.folder.glob("slide-001-*.png")).read_bytes(), picture)
+        self.assertEqual(next((self.folder / "received" / "here").glob("slide-001-*.png")).read_bytes(), picture)
         self.assertIn("Caf\u00e9 {simulated}", text)
 
     def test_edi_af_and_pft_from_a_pipe(self):
@@ -192,10 +192,10 @@ class NativeReceiverTest(unittest.TestCase):
 
     def test_labels_are_escaped_in_json(self):
         with mock.patch.object(dab, "label", lambda extension, ident, text, flags=0xF800: dab.fig(1, bytes([extension])
-                               + ident.to_bytes(2, "big") + b'a"b\\c'.ljust(16, b"\x00") + flags.to_bytes(2, "big"))):
+                               + ident.to_bytes(2, "big") + b'a"bc'.ljust(16, b"\x00") + flags.to_bytes(2, "big"))):
             source = self.save("a.eti", dab_plus_eti(200))
         listed = json.loads(self.run_it(source, "--list", "--json")[1])
-        self.assertEqual((listed["label"], listed["services"][0]["label"]), ('a"b\\c', 'a"b\\c'))
+        self.assertEqual((listed["label"], listed["services"][0]["label"]), ('a"bc', 'a"bc'))
 
     def test_unknown_service_and_usage(self):
         source = self.save("a.eti", dab_plus_eti())

@@ -18,11 +18,15 @@
 #include <stdlib.h>
 #include <string.h>
 #ifdef _WIN32
+#include <direct.h>
 #include <fcntl.h>
 #include <io.h>
+#define MKDIR(path) _mkdir(path)
 #else
 #include <signal.h>
 #include <strings.h>
+#include <sys/stat.h>
+#define MKDIR(path) mkdir(path, 0777)
 #endif
 
 #define ETI_BYTES 6144
@@ -252,8 +256,9 @@ static int choose(int final)
     else chosen.dabplus = dabplus_new(bitrate, sound, pad);
     if (!chosen.layer2 && !chosen.dabplus) return fail("this sub-channel has no size of an audio programme", "");
     chosen.done = 1;
-    fprintf(say, "playing %s: sub-channel %d, %s, %u kbit/s\n", *chosen.label ? chosen.label : "a sub-channel",
-            sub_channel, type ? "DAB+" : "DAB", bitrate);
+    if (*chosen.label) fprintf(say, "playing %s: ", chosen.label);
+    else fputs("playing ", say);
+    fprintf(say, "sub-channel %d, %s, %u kbit/s\n", sub_channel, type ? "DAB+" : "DAB", bitrate);
     fflush(say);
     for (unsigned n = 0; n < held_frames; n++) {
         play(held[n].count, held[n].modulus, held[n].stream, held[n].streams);
@@ -504,6 +509,20 @@ static int run_edi(FILE *in, const uint8_t *first, size_t have)
     }
 }
 
+/* The folder of --out with the folders above it; what cannot be made shows when the first file is written. */
+static void make_folder(const char *folder)
+{
+    char path[1024];
+    if (snprintf(path, sizeof path, "%s", folder) >= (int)sizeof path) return;
+    for (char *c = path + 1; *path && *c; c++)
+        if (*c == '/') {
+            *c = 0;
+            (void)MKDIR(path);
+            *c = '/';
+        }
+    (void)MKDIR(path);
+}
+
 /* ---- the command ---------------------------------------------------------- */
 static const char USAGE[] =
     "usage: synwave-rx FILE|- [--list] [--service NAME|SID] [--subchannel N] [--first] [--component N]\n"
@@ -562,6 +581,7 @@ int main(int argc, char **argv)
     FILE *in = !strcmp(options.input, "-") ? stdin : fopen(options.input, "rb");
     if (!in) return fail("cannot open ", options.input);
     sound = sound_new(options.wav, options.pcm, options.meter, options.realtime, say);
+    if (options.out) make_folder(options.out);
     pad = pad_new(options.out, say);
     if (!sound || !pad) return fail("out of memory", "");
     /* a live stream is taken as it arrives: no buffer of the library on the input */

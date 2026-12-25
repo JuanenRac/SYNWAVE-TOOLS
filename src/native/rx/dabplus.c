@@ -46,7 +46,7 @@ static struct {
     void (*close)(void *);
     struct configuration *(*current)(void *);
     unsigned char (*set)(void *, struct configuration *);
-    char (*init)(void *, unsigned char *, unsigned long, unsigned long *, unsigned char *);
+    signed char (*init)(void *, unsigned char *, unsigned long, unsigned long *, unsigned char *);
     void *(*decode)(void *, struct frame_info *, unsigned char *, unsigned long);
     int state;                                       /* 0 not tried, 1 loaded, -1 not there */
 } faad;
