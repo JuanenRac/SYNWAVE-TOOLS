@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+## [0.0.4] - Stream converter for ETI, transport streams and ZeroMQ
+
 - README (eight languages) and architecture page: what the repository does today and the current number of automated tests.
 - CI: a push starts the workflow only on `main`, so a pull request is checked once.
 - Receivers and servers bind 127.0.0.1 unless an address is written (every interface only with `0.0.0.0`), now also when the empty address
