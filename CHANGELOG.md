@@ -7,6 +7,10 @@ All notable changes to this project are documented here.
 - Native receiver `synwave-rx` (`src/native`, C): ETI(NI) and EDI in, DAB layer II and DAB+ (libfaad2 when installed) out as WAV or raw samples,
   dynamic label and slideshow, also from a pipe. A separate program that nothing starts by itself; the receiver in Python stays as it is.
 
+- Player: `-` receives standard input live (for example the frames of a demodulator), one listener at a time.
+
+- CI: `synwave-rx` is built and tested with the sanitizers on x86-64 and ARM64, and compared with the Python receiver and `dablin` through the real libfaad2.
+
 - Screenshots of the README taken again from the current programs.
 
 - README (eight languages): the player in a web browser.

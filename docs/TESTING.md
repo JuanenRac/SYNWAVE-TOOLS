@@ -12,6 +12,7 @@ build-test.bat       # Windows
 | `test_eti.py`, `test_edi.py` | analyzers, with the invented multiplexes of `dab_samples.py`, also damaged and random input |
 | `test_decoder.py` | DAB+ reader: Reed-Solomon, damaged super frames, labels, DL Plus and slideshow, built by `dabplus_samples.py`; random input |
 | `test_audio.py` | DAB sound against a plain coder in `mp2_samples.py`, label and slideshow in layer II frames, LOAS framing, the external AAC command |
+| `test_native_receiver.py` | `synwave-rx`, built by the test (Linux with a C compiler): same Layer II samples as the Python decoder, DAB+, Reed-Solomon, label, slideshow, EDI and PFT, damaged input |
 | `test_receiver.py` | software receiver: list, choice, sound, level meter, missing frames, EDI, standard output (no AAC decoder: a stand-in) |
 | `test_player.py` | the page of the player: list, sound as WAV, what is refused, password |
 | `test_fast_paths.py` | the shorter ways of the analyzers and the receiver against the long ones |

@@ -122,20 +122,29 @@ static const struct service *find(void)
     return with_audio == 1 || options.first ? only : NULL;
 }
 
+/* A label inside a JSON string: it has no control characters (charset_text). */
+static void quoted(FILE *out, const char *text)
+{
+    for (; *text; text++) {
+        if (*text == '"' || *text == '\\') fputc('\\', out);
+        fputc(*text, out);
+    }
+}
+
 static void list(FILE *out, int json)
 {
-    if (json) fprintf(out, "{\"eid\": %d, \"label\": \"%s\", \"services\": [", ensemble.eid, ensemble.label);
-    else fprintf(out, "ensemble %04X %s\n", ensemble.eid < 0 ? 0 : ensemble.eid, *ensemble.label ? ensemble.label : "(no label)");
+    if (json) {
+        fprintf(out, "{\"eid\": %d, \"label\": \"", ensemble.eid);
+        quoted(out, ensemble.label);
+        fputs("\", \"services\": [", out);
+    } else fprintf(out, "ensemble %04X %s\n", ensemble.eid < 0 ? 0 : ensemble.eid, *ensemble.label ? ensemble.label : "(no label)");
     for (int i = 0; i < ensemble.services; i++) {
         const struct service *s = &ensemble.service[i];
         char sid[12];
         sid_text(s->sid, sid);
         if (json) {
             fprintf(out, "%s{\"sid\": %u, \"label\": \"", i ? ", " : "", (unsigned)s->sid);
-            for (const char *c = s->label; *c; c++) {
-                if (*c == '"' || *c == '\\') fputc('\\', out);
-                fputc(*c, out);
-            }
+            quoted(out, s->label);
             fputs("\", \"components\": [", out);
         } else {
             fprintf(out, "  %s  %-16s ", sid, *s->label ? s->label : "(no label)");
@@ -220,6 +229,7 @@ static int choose(int final)
             if (held[n].stream[i].scid == (unsigned)sub_channel) size = held[n].stream[i].size;
     if (!size) return final ? fail("the stream has no such sub-channel", "") : -1;
     unsigned bitrate = size * 8 / 24;
+    if (size != 3 * bitrate) return fail("this sub-channel has no size of an audio programme", "");
     if (type < 0) {                                    /* no service names it: look at the bytes */
         uint8_t look[32 * 3 * 384];
         size_t length = 0;
@@ -487,7 +497,7 @@ static int run_edi(FILE *in, const uint8_t *first, size_t have)
         }
         memmove(data, data + at, have - at);
         have -= at;
-        /* one read of what is there, so that a live stream is not held back */
+        /* short reads, so that a live stream is held back by little */
         size_t room = sizeof data - have, got = fread(data + have, 1, room < 512 ? room : 512, in);
         if (!got) { if (have) issue(ERROR, "truncated-frame", 1); return -1; }
         have += got;
@@ -569,6 +579,8 @@ int main(int argc, char **argv)
         return ensemble.services ? 0 : 2;
     }
     if (code != 2 && !chosen.done) code = choose(1) == 2 ? 2 : -1;
+    for (unsigned n = 0; n < held_frames; n++) free(held[n].stream);
+    held_frames = 0;
     if (code == 2 || !chosen.done) {
         sound_close(sound);
         pad_free(pad);

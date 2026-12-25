@@ -45,6 +45,31 @@ jobs:
           git show 95b0cc59cf4340ee094bfca7f0f005eeb1af9eaa:src/synwave_tools/mp2.py > "$RUNNER_TEMP/before_mp2.py"
           /usr/bin/python3 tools/receiver_speed.py --before "$RUNNER_TEMP/before_mp2.py"
 
+  native:
+    name: Native receiver with the sanitizers (${{ matrix.runner }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build with the warnings as errors
+        run: |
+          cmake -S src/native -B "$RUNNER_TEMP/native" -DCMAKE_BUILD_TYPE=Release
+          cmake --build "$RUNNER_TEMP/native" --parallel 4
+      - name: Tests of the native receiver, built with the address and undefined behaviour sanitizers
+        env:
+          PYTHONPATH: src:tests
+          SYNWAVE_RX_CFLAGS: -g -fsanitize=address,undefined -fno-sanitize-recover=all
+          ASAN_OPTIONS: exitcode=99
+          UBSAN_OPTIONS: halt_on_error=1:exitcode=99
+        run: python3 -m unittest -v test_native_receiver
+
   compare:
     name: Same sound as an independent receiver
     runs-on: ubuntu-24.04
@@ -74,7 +99,13 @@ jobs:
           ./bootstrap
           ./configure
           make -j4
+      - name: Build the native receiver
+        run: |
+          cmake -S src/native -B "$RUNNER_TEMP/native" -DCMAKE_BUILD_TYPE=Release
+          cmake --build "$RUNNER_TEMP/native" --parallel 4
       - name: Receive with both and compare
+        env:
+          SYNWAVE_RX: ${{ runner.temp }}/native/synwave-rx
         run: |
           dablin -h 2>&1 || true
           /usr/bin/python3 tools/receiver_check.py "$RUNNER_TEMP/ENCODER-build/synwave-encoderd" "$RUNNER_TEMP/MUX-build/synwave-muxd" "$RUNNER_TEMP/odr/odr-audioenc" "$RUNNER_TEMP/work"

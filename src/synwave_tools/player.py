@@ -11,7 +11,8 @@ button, the dynamic label, the picture and the level.
 
 It is a command of its own: nothing else starts it. It listens on 127.0.0.1 unless another address is written. The sound is
 decoded only while somebody listens, and the browser plays it: no sound library is needed here. A file is played from its
-start at its own speed; a network input has one listener at a time. A password (HTTP Basic) is not encryption.
+start at its own speed; a network input and standard input (live, for example from a demodulator) have one listener at a
+time. A password (HTTP Basic) is not encryption.
 """
 from __future__ import annotations
 
@@ -218,7 +219,9 @@ class Player:
 
     def __init__(self, source: str, library=None) -> None:
         self.source, self.library = source, library
-        self.is_file = "://" not in source
+        # Standard input is received live: it is opened once, never closed or played again, and read from where it is.
+        self.live = transport.open_source(source) if source == "-" else None
+        self.is_file = "://" not in source and self.live is None
         self.slots = threading.Semaphore(FILE_LISTENERS if self.is_file else 1)
         self.lock = threading.Lock()
         self.current: dict = {}
@@ -226,13 +229,14 @@ class Player:
 
     def _read(self, on_frame) -> Checker:
         station = _Station(lambda frame: on_frame(station.checker, frame))
-        source = transport.open_source(self.source, NETWORK_SILENCE)
+        source = self.live or transport.open_source(self.source, NETWORK_SILENCE)
         try:
             reception.receive(station, source)
         except _Enough:
             pass
         finally:
-            source.close()
+            if source is not self.live:
+                source.close()
         return station.checker
 
     def services(self) -> dict:
@@ -414,16 +418,14 @@ def serve(player: Player, address: str, password: bytes | None = None) -> Thread
 def main(arguments: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m synwave_tools.player",
                                      description="Listen to the services of a multiplex stream in a browser (no radio).")
-    parser.add_argument("input", help="file, udp://[HOST]:PORT, tcp://HOST:PORT or tcp-listen://[HOST]:PORT")
+    parser.add_argument("input", help="file, - (standard input, received live), udp://[HOST]:PORT, tcp://HOST:PORT or tcp-listen://[HOST]:PORT")
     parser.add_argument("--web", default="127.0.0.1:8081", metavar="ADDRESS:PORT",
                         help="address of the page (default 127.0.0.1:8081: this computer only)")
     parser.add_argument("--password-file", metavar="FILE", help="the page asks for this password (any user name)")
     options = parser.parse_args(arguments)
-    if options.input == "-":
-        parser.error("standard input cannot be played again: give a file or a network address")
     server = None
     try:
-        if "://" not in options.input:
+        if "://" not in options.input and options.input != "-":
             with open(options.input, "rb"):
                 pass
         password = transport.read_password(options.password_file) if options.password_file else None

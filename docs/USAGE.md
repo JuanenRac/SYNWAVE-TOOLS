@@ -88,13 +88,34 @@ name, FIG by FIG. etisnoop is built on the runner from its own repository; nothi
 ```bash
 python -m synwave_tools.player stream.eti                                   # then open http://127.0.0.1:8081/
 python -m synwave_tools.player udp://127.0.0.1:12000 --web 127.0.0.1:9000   # EDI arriving over UDP
+some-demodulator | python -m synwave_tools.player -                          # live, from standard input
 ```
 
 A simple graphical player: a page in eight languages with the services of the stream, a play button, the dynamic label, the slideshow picture and the
 level. It is a command of its own and nothing else starts it. The browser plays the sound (an endless WAV), so no sound library is needed; a stream is
-decoded only while somebody listens. A file is played from its start at its own speed, up to four listeners at once; a network input has one listener.
+decoded only while somebody listens. A file is played from its start at its own speed, up to four listeners at once; a network input and standard input have one listener. Standard
+input is read live: with `synwave-iq2eti` of SYNWAVE-RF-ANALYZER (`synwave-iq2eti - -`) in front, I/Q samples that arrive through a pipe, from a
+recording or a simulated tuner, are heard in the page.
 DAB+ needs libfaad2 on the computer that runs the player. It listens on 127.0.0.1 unless another address is written, and `--password-file FILE` asks
 for a password (not encryption). It receives no radio.
+
+## Native receiver
+
+`synwave-rx` (`src/native`, C) does the everyday part of the software receiver with little processor time and memory: ETI(NI) and EDI from a file or a
+pipe, one programme to WAV or raw samples, its dynamic label, its slideshow and a level meter. It is a separate program beside the receiver written in
+Python, and nothing starts it by itself. It builds with GCC or Clang; DAB+ needs libfaad2 on the computer that runs it (not to build it).
+
+```bash
+cmake -S src/native -B build/native -DCMAKE_BUILD_TYPE=Release && cmake --build build/native
+build/native/synwave-rx stream.eti --list
+build/native/synwave-rx stream.eti --service "Radio One" --wav out.wav --out received --meter
+some-demodulator | build/native/synwave-rx - --first --pcm - | some-player        # live
+build/native/synwave-rx stream.eti --first --wav - --realtime | some-player       # a file at its own speed
+```
+
+What stays with the Python receiver: the report in full, DL Plus tags, the audio as received (`--untouched`), EDI over UDP, and rebuilding a PFT
+packet with lost fragments (`synwave-rx` reads PFT only when every fragment of a packet arrives). It receives no radio. What it takes beside `dablin`
+is measured by SYNWAVE-TEST.
 
 ## Stream converter
 

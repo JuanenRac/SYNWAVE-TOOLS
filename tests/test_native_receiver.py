@@ -5,7 +5,6 @@
 # =============================================================================
 """The native receiver (src/native/rx) on the invented streams of the tests, beside the receiver written in Python.
 Simulated data, no radio. Skipped where there is no C compiler."""
-import io
 import json
 import math
 import os
@@ -59,7 +58,8 @@ class NativeReceiverTest(unittest.TestCase):
         cls.addClassCleanup(folder.cleanup)
         cls.build = Path(folder.name)
         cls.program = cls.build / "synwave-rx"
-        flags = [COMPILER, "-std=c11", "-O2", "-Wall", "-Wextra", "-Werror"]
+        extra = os.environ.get("SYNWAVE_RX_CFLAGS", "").split()  # CI adds the sanitizers
+        flags = [COMPILER, "-std=c11", "-O2", "-Wall", "-Wextra", "-Werror", *extra]
         subprocess.run([*flags, *sorted(map(str, SOURCES.glob("*.c"))), "-o", str(cls.program), "-ldl", "-lm"], check=True)
         (cls.build / "fake.c").write_text(FAKE_FAAD, encoding="utf-8")
         cls.faad = cls.build / "fake_faad.so"
@@ -189,6 +189,13 @@ class NativeReceiverTest(unittest.TestCase):
                 broken[random.randrange(len(broken))] ^= 1 << random.randrange(8)
             code, _, err = self.run_it("-", "--first", data=bytes(broken))
             self.assertIn(code, (0, 1, 2), f"seed {seed}: {err}")
+
+    def test_labels_are_escaped_in_json(self):
+        with mock.patch.object(dab, "label", lambda extension, ident, text, flags=0xF800: dab.fig(1, bytes([extension])
+                               + ident.to_bytes(2, "big") + b'a"b\\c'.ljust(16, b"\x00") + flags.to_bytes(2, "big"))):
+            source = self.save("a.eti", dab_plus_eti(200))
+        listed = json.loads(self.run_it(source, "--list", "--json")[1])
+        self.assertEqual((listed["label"], listed["services"][0]["label"]), ('a"b\\c', 'a"b\\c'))
 
     def test_unknown_service_and_usage(self):
         source = self.save("a.eti", dab_plus_eti())

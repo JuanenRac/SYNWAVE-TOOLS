@@ -8,6 +8,8 @@
 
     python3 tools/receiver_check.py ENCODERD MUXD ODR_AUDIOENC [WORK_DIR]
 
+With SYNWAVE_RX naming the native receiver (synwave-rx), it has to give the same sound, label and slideshow.
+
 The ensemble has four services: DAB+ AAC LC with label and slideshow (synwave-encoderd), DAB layer II (twolame), and
 DAB+ HE-AAC and HE-AAC v2 (ODR-AudioEnc). dablin, twolame and ODR-AudioEnc are run as programs: nothing of them is part
 of this repository. It needs numpy, dablin, twolame and libfaad2.
@@ -218,6 +220,35 @@ def main(arguments: list[str]) -> int:
             expect("label", labels[:1] == [chain_check.LABEL], str(labels))
             pictures = [path.read_bytes() for path in out.glob("slide-*")]
             expect("slideshow", pictures == [chain_check.picture()], str(len(pictures)))
+
+    native = os.environ.get("SYNWAVE_RX")
+    if native:
+        for sid, (_, name, codec) in SLOTS.items():
+            out = folder / f"native-{sid}"
+            done = subprocess.run([native, "out.eti", "--service", sid, "--wav", f"native-{sid}.wav", "--out", str(out)],
+                                  cwd=folder, capture_output=True, timeout=300)
+            print(done.stdout.decode(errors="replace")[:1500], done.stderr.decode(errors="replace"))
+            expect(f"native, {name}: exit code", done.returncode == 0, str(done.returncode))
+            if done.returncode:
+                continue
+            ours, form = read_wav(folder / f"native-{sid}.wav")
+            wanted, wanted_form = read_wav(folder / f"{sid}.wav")
+            same = form == wanted_form and ours.shape == wanted.shape
+            worst = float(np.abs(ours - wanted).max()) * 32768 if same else float("inf")
+            # libfaad2 for both DAB+ programmes: the very same samples; layer II may round one step apart
+            expect(f"native, {name}: the sound of the receiver", worst <= (1 if codec == "dab" else 0),
+                   f"({ours.shape} / {wanted.shape}, largest {worst:.1f} LSB)")
+            if sid == "4001":
+                labels = (out / "dls.txt").read_text(encoding="utf-8").splitlines()
+                expect("native, label", labels[:1] == [chain_check.LABEL], str(labels))
+                pictures = [path.read_bytes() for path in out.glob("slide-*")]
+                expect("native, slideshow", pictures == [chain_check.picture()], str(len(pictures)))
+            again = subprocess.run([native, "-", "--service", sid, "--pcm", "-"], input=(folder / "out.edi").read_bytes(),
+                                   cwd=folder, capture_output=True, timeout=300)
+            with wave.open(str(folder / f"native-{sid}.wav")) as sound:
+                wanted_bytes = sound.readframes(sound.getnframes())
+            expect(f"native, {name}: EDI from a pipe", again.returncode == 0 and again.stdout == wanted_bytes,
+                   f"({len(again.stdout)} / {len(wanted_bytes)} bytes)")
 
     # EDI gives the same sound as ETI, from a file and over UDP.
     for sid in ("4001", "4002"):

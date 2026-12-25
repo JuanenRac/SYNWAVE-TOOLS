@@ -5,6 +5,7 @@
 # =============================================================================
 """The page of the player, with a simulated stream; nothing leaves this computer and no sound is played."""
 import base64
+import io
 import json
 import re
 import tempfile
@@ -64,6 +65,27 @@ class PlayerTest(unittest.TestCase):
         now = source.now()
         self.assertEqual((now["sid"], now["error"]), ("4001", None))
         self.assertIsNotNone(now["peak_dbfs"])
+
+    def test_standard_input_is_received_live(self):
+        pipe = io.BytesIO(samples.mp2_eti(700))
+        patcher = mock.patch("sys.stdin", mock.Mock(buffer=pipe))  # read while the page is served
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        source = player.Player("-")
+        self.assertFalse(source.is_file)
+        server = player.serve(source, ":0")
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        url = f"http://127.0.0.1:{server.server_address[1]}"
+        found = json.loads(self.status(url + "/services.json")[1])
+        self.assertEqual([s["sid"] for s in found["services"]], ["4001"])
+        listed_up_to = pipe.tell()
+        with mock.patch.object(player, "LEAD_SECONDS", 3600.0):
+            code, sound = self.status(url + "/audio.wav?service=4001")
+        self.assertEqual(code, 200)
+        self.assertGreater(len(sound), 44 + 48000)
+        self.assertGreater(pipe.tell(), listed_up_to)  # read on from where the list left it, not from the start
+        self.assertFalse(pipe.closed)
 
     def test_what_is_not_there(self):
         _, url = self.served()
