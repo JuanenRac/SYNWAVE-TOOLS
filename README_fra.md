@@ -45,7 +45,7 @@ GPL-3.0-or-later - see LICENSE
 | Technologies | Python 3.11+ |
 | Cible | Poste de développement |
 | Licence | GPL-3.0-or-later |
-| Tests | 137 (`unittest`) |
+| Tests | 165 (`unittest`) |
 
 ## 📡 De quoi il s'agit
 
@@ -66,6 +66,8 @@ Aucun composant du produit n'en dépend à l'exécution.
 Une commande qui lit le manifeste de chaque copie SYNWAVE voisine et signale versions et problèmes, avec des tests. Il propose aussi un calculateur de plan de fréquences et un vérificateur d'enregistrements de journal selon le schéma de SYNWAVE-CORE. Deux analyseurs lisent les flux DAB ETI(NI) et EDI ; ils ne partagent rien avec le code qui produit les flux et peuvent donc le vérifier. Un lecteur audio prend un sous-canal d'un flux ETI ou EDI : le son DAB en WAV, les supertrames audio et les unités d'accès DAB+ (le son AAC seulement avec un décodeur que vous fournissez), le label dynamique et le diaporama. Un inspecteur de flux parcourt ETI ou EDI et donne tout ce que dit le FIC (services, labels, composantes, protection, signalisation), la fréquence de chaque FIG et les erreurs, en texte ou en JSON ; en CI sa lecture est comparée à celle d'etisnoop. Un récepteur logiciel (sans radio) liste les services d'un flux ETI ou EDI et en sort un en WAV ou sur la sortie standard (l'AAC du DAB+ par la libfaad2 du système), avec son label, son diaporama et un indicateur de niveau. Un convertisseur de flux reçoit, convertit, découpe, enregistre et rejoue ETI (raw, streamed, framed) et EDI (AF et PFT avec protection contre les erreurs) par fichiers, UDP, TCP et WebSocket au rythme du multiplex, et un chercheur nomme les serveurs EDI du réseau local ; en CI il est vérifié face à odr-dabmux, dablin et odr-dabmod.
 
 Le convertisseur lit et écrit aussi l'ETI(NA), les flux de transport MPEG et ZeroMQ. Ses serveurs n'écoutent que sur cet ordinateur tant qu'aucune adresse n'est indiquée et peuvent demander un mot de passe (désactivé sauf réglage ; ce n'est pas du chiffrement). Essayé sur des données simulées seulement.
+
+Un lecteur (`python -m synwave_tools.player`, depuis la version 0.0.5) affiche dans une page web en huit langues les services d'un flux ETI ou EDI et en joue un dans le navigateur, avec son texte, son image et son niveau. Rien ne le lance tout seul et il n'écoute que sur cette machine tant qu'aucune adresse n'est écrite ; un mot de passe peut être exigé.
 
 ## 📸 Captures d'écran
 
