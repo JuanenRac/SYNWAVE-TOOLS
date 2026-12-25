@@ -4,14 +4,7 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
-### Added
-
-- A reception command (`synwave_tools.reception`) that receives EDI or ETI without end and serves a page in eight languages with the state, the
-  counters, the problems and the services with their label and picture (off unless `--web`; read only unless `--web-control`; optional password).
-- Service multicast: one RTP group for each audio service, as received (MPA or MP4A-LATM) or decoded to L16, with SDP files and SAP
-  announcements. All of it is off unless switched on, in the command line, the settings file or the page.
-
-## [0.0.4] - Stream converter for ETI, transport streams and ZeroMQ
+## [0.0.4] - Reception of EDI and ETI and multicast of each service
 
 - README (eight languages) and architecture page: what the repository does today and the current number of automated tests.
 - CI: a push starts the workflow only on `main`, so a pull request is checked once.
@@ -33,6 +26,13 @@ All notable changes to this project are documented here.
 - The TCP and WebSocket servers of the converter can ask for a password (`--password-file`); it is off unless a file is given, and it is not
   encryption.
 - A multicast input binds to its group only (on Windows to the interface that leads to it) instead of to every address of the computer.
+
+### Added
+
+- A reception command (`synwave_tools.reception`) that receives EDI or ETI without end and serves a page in eight languages with the state, the
+  counters, the problems and the services with their label and picture (off unless `--web`; read only unless `--web-control`; optional password).
+- Service multicast: one RTP group for each audio service, as received (MPA or MP4A-LATM) or decoded to L16, with SDP files and SAP
+  announcements. All of it is off unless switched on, in the command line, the settings file or the page.
 
 ## [0.0.3] - ETI and EDI receive, convert, record and replay
 
