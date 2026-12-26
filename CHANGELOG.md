@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+## [0.0.7] - Installable package with the native receiver
+
 - Player: the sound, the dynamic label, the pictures and the level come from the native receiver `synwave-rx` when the computer has it
   (`SYNWAVE_RX` or the `PATH`); `--decoder auto|native|python` chooses. ETI(NI), EDI and PFT with losses, from a file or live.
 - Player: a live EDI stream taken up after the list of services starts again at a whole packet when `synwave-rx` decodes it.
