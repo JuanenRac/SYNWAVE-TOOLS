@@ -101,8 +101,8 @@ for a password (not encryption). It receives no radio.
 
 ## Native receiver
 
-`synwave-rx` (`src/native`, C) does the everyday part of the software receiver with little processor time and memory: ETI(NI) and EDI from a file or a
-pipe, one programme to WAV or raw samples, its dynamic label, its slideshow and a level meter. It is a separate program beside the receiver written in
+`synwave-rx` (`src/native`, C) does the everyday part of the software receiver with little processor time and memory: ETI(NI) and EDI from a file, a
+pipe or UDP, one programme to WAV or raw samples, its dynamic label with its DL Plus tags, its slideshow and a level meter. It is a separate program beside the receiver written in
 Python, and nothing starts it by itself. It builds with GCC or Clang; DAB+ needs libfaad2 on the computer that runs it (not to build it).
 
 ```bash
@@ -111,10 +111,13 @@ build/native/synwave-rx stream.eti --list
 build/native/synwave-rx stream.eti --service "Radio One" --wav out.wav --out received --meter
 some-demodulator | build/native/synwave-rx - --first --pcm - | some-player        # live
 build/native/synwave-rx stream.eti --first --wav - --realtime | some-player       # a file at its own speed
+build/native/synwave-rx udp://:12000 --first --pcm - | some-player                 # EDI from the network
 ```
 
-What stays with the Python receiver: the report in full, DL Plus tags, the audio as received (`--untouched`), EDI over UDP, and rebuilding a PFT
-packet with lost fragments (`synwave-rx` reads PFT only when every fragment of a packet arrives). It receives no radio. What it takes beside `dablin`
+An EDI input of `udp://[HOST]:PORT` takes one AF packet or PFT fragment a datagram; without a host only this computer is listened on, a multicast
+address is joined, and `--timeout SECONDS` (10) of silence ends it (0: never). It is not available on Windows. PFT fragments that are lost are restored
+with the Reed-Solomon code when the sender added it; a packet beyond repair is counted (`pft-unrecoverable`) and the sound keeps its time.
+What stays with the Python receiver: the report in full and the audio as received (`--untouched`). It receives no radio. What it takes beside `dablin`
 is measured by SYNWAVE-TEST.
 
 ## Stream converter

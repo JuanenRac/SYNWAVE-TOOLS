@@ -10,10 +10,12 @@ import math
 import os
 import random
 import shutil
+import socket
 import struct
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 import wave
 from pathlib import Path
@@ -161,6 +163,81 @@ class NativeReceiverTest(unittest.TestCase):
                 self.assertEqual(code, 0, err)
                 self.assertEqual(len(out), 20 * 6 * 960 * 4)
 
+    def fragments(self, frames: int = 100) -> list:
+        audio = dab_plus_audio(frames // 5)
+        with mock.patch.object(dab, "payload_data", lambda n: audio[n * 192:(n + 1) * 192]):
+            return [dab.pft(dab.af(n), n) for n in range(frames)]
+
+    def test_lost_fragments_are_restored(self):
+        packets = self.fragments()
+        random.seed(7)
+        whole = [part for packet in packets for part in packet]
+        lossy = []
+        for n, packet in enumerate(packets):
+            kept = [part for index, part in enumerate(packet) if index != n % 6]
+            random.shuffle(kept)
+            lossy += kept
+        sounds = []
+        for name, stream in (("whole", whole), ("lossy", lossy)):
+            code, report, text = self.report(self.save(name, b"".join(stream)), "--first", "--pcm", name + ".pcm")
+            self.assertEqual(code, 0, text)
+            sounds.append((self.folder / (name + ".pcm")).read_bytes())
+        self.assertEqual(len(sounds[1]), 20 * 6 * 960 * 4)
+        self.assertEqual(sounds[0], sounds[1])
+        self.assertEqual([(i["code"], i["count"]) for i in report["issues"]], [("pft-repaired", 100)])
+
+    def test_a_packet_beyond_repair_is_said_and_keeps_the_time(self):
+        packets = self.fragments()
+        for n in (40, 41, 99):
+            packets[n] = packets[n][3:]
+        stream = b"".join(part for packet in packets for part in packet)
+        code, report, text = self.report(self.save("a.edi", stream), "--first", "--pcm", "a.pcm")
+        found = {i["code"]: i["count"] for i in report["issues"]}
+        self.assertEqual((code, found["pft-unrecoverable"], found["frames-missing"]), (1, 3, 2), text)
+        self.assertNotIn("pft-repaired", found)
+
+    def test_dl_plus_tags(self):
+        label = "C\u00e9line - \u00c9t\u00e9"
+        groups = plus.label_groups(label) + [plus.tags_group([(4, 0, 5), (1, 9, 2)]), plus.tags_group([(1, 9, 90)])]
+        pads = [part for group in groups for part in plus.group_fields(2, 3, group)]
+        audio = plus.stream(pads, 12)
+        eti = b"".join(dab.eti(n, data=audio[n * 192:(n + 1) * 192]) for n in range(len(audio) // 192))
+        code, report, text = self.report(self.save("a.eti", eti), "--first")
+        self.assertEqual((code, report["labels"], report["tags"]), (0, 1, 2), text)
+        self.assertIn("tag: ITEM.ARTIST = C\u00e9line\ntag: ITEM.TITLE = \u00c9t\u00e9\n", text)
+        self.assertEqual(text.count("tag: "), 2)
+        self.assertIn("dl-plus-range", [i["code"] for i in report["issues"]])
+
+    def test_edi_over_udp(self):
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as probe:
+            probe.bind(("127.0.0.1", 0))
+            port = probe.getsockname()[1]
+        packets = self.fragments()  # made before: the silence that ends the input must not run while they are made
+        process = subprocess.Popen([str(self.program), f"udp://:{port}", "--timeout", "2", "--first", "--pcm", "a.pcm"],
+                                   env={**os.environ, "SYNWAVE_FAAD": str(self.faad)}, cwd=self.folder,
+                                   stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        try:
+            self.assertIn(b"listening on", process.stderr.readline())
+            with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sender:
+                for n, packet in enumerate(packets):
+                    for index, part in enumerate(packet):
+                        if index != n % 6:  # one datagram of every packet is lost
+                            sender.sendto(part, ("127.0.0.1", port))
+                    time.sleep(0.002)
+            out, err = process.communicate(timeout=60)
+        finally:
+            process.kill()
+            process.wait()
+            process.stdout.close()
+            process.stderr.close()
+        self.assertEqual(process.returncode, 0, out.decode() + err.decode())
+        self.assertEqual((self.folder / "a.pcm").stat().st_size, 20 * 6 * 960 * 4)
+
+    def test_udp_address_that_cannot_be_used(self):
+        for spec in ("udp://nowhere", "udp://example:12000", "udp://:99999"):
+            with self.subTest(spec):
+                self.assertEqual(self.run_it(spec, "--first")[0], 2)
+
     def test_missing_frames_keep_the_time(self):
         stream = mp2_eti()
         self.run_it(self.save("a.eti", stream[:6144 * 40] + stream[6144 * 50:]), "--wav", "a.wav")
@@ -186,6 +263,14 @@ class NativeReceiverTest(unittest.TestCase):
             random.seed(seed)
             broken = bytearray(good)
             for _ in range(200):
+                broken[random.randrange(len(broken))] ^= 1 << random.randrange(8)
+            code, _, err = self.run_it("-", "--first", data=bytes(broken))
+            self.assertIn(code, (0, 1, 2), f"seed {seed}: {err}")
+        fragments = b"".join(part for packet in self.fragments(40) for part in packet)
+        for seed in range(40):
+            random.seed(seed)
+            broken = bytearray(fragments)
+            for _ in range(60):
                 broken[random.randrange(len(broken))] ^= 1 << random.randrange(8)
             code, _, err = self.run_it("-", "--first", data=bytes(broken))
             self.assertIn(code, (0, 1, 2), f"seed {seed}: {err}")

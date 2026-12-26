@@ -4,7 +4,7 @@
  * GPL-3.0-or-later - see LICENSE
  * =============================================================================
  * Programme associated data: X-PAD and F-PAD (ETSI EN 300 401 clause 7.4), the dynamic label and the MOT slideshow in
- * header mode (ETSI EN 301 234, TS 101 499). DL Plus tags are left to the analyzer written in Python.
+ * header mode (ETSI EN 301 234, TS 101 499), and the DL Plus tags of the label (ETSI TS 102 980).
  */
 #include "rx.h"
 
@@ -41,7 +41,9 @@ struct pad {
     uint8_t text[8][16];
     int text_size[8], segment_end, toggle, charset, last_toggle;
     char label[512];
-    unsigned long labels, pictures, ages;
+    unsigned long labels, pictures, ages, tags;
+    int shown;                               /* 0 after a command that clears the display */
+    char last_tags[1024];
     struct object object[MAX_OBJECTS];
     uint32_t seen[MAX_SEEN];
     unsigned seen_count;
@@ -86,6 +88,7 @@ void pad_free(struct pad *p)
 
 unsigned long pad_labels(const struct pad *p) { return p->labels; }
 unsigned long pad_pictures(const struct pad *p) { return p->pictures; }
+unsigned long pad_tags(const struct pad *p) { return p->tags; }
 
 static FILE *in_folder(struct pad *p, const char *name, const char *mode)
 {
@@ -108,6 +111,7 @@ static void label_done(struct pad *p)
     }
     char text[sizeof p->label];
     charset_text(raw, size, p->charset, text, sizeof text);
+    p->shown = 1;
     if (p->labels && p->toggle == p->last_toggle && !strcmp(text, p->label)) return;
     strcpy(p->label, text);
     p->last_toggle = p->toggle;
@@ -120,6 +124,52 @@ static void label_done(struct pad *p)
     }
 }
 
+/* The bytes of `text` before its character number `count` (UTF-8). */
+static size_t characters(const char *text, unsigned count)
+{
+    size_t at = 0;
+    while (text[at] && count) {
+        at++;
+        while ((text[at] & 0xC0) == 0x80) at++;
+        count--;
+    }
+    return at;
+}
+
+/* DL Plus: the tags say which part of the label is the title, the artist and so on. */
+static void label_tags(struct pad *p, const uint8_t *body, int size, int toggle)
+{
+    if (!p->labels || !p->shown || toggle != p->last_toggle || size < 1 || body[0] >> 4) return;
+    int count = (body[0] & 3) + 1;
+    if (size != 1 + 3 * count) { issue(WARNING, "dl-plus-length", 1); return; }
+    unsigned length = 0;
+    for (const char *c = p->label; *c; c++) length += (*c & 0xC0) != 0x80;
+    char all[sizeof p->last_tags];
+    size_t used = 0;
+    unsigned found = 0;
+    all[0] = 0;
+    for (int n = 0; n < count; n++) {
+        const uint8_t *tag = body + 1 + 3 * n;
+        unsigned content = tag[0] & 0x7F, start = tag[1] & 0x7F, more = tag[2] & 0x7F;
+        if (!content) continue;                                          /* a dummy tag */
+        if (start + more >= length) { issue(WARNING, "dl-plus-range", 1); continue; }
+        size_t from = characters(p->label, start), to = characters(p->label, start + more + 1);
+        char name[24];
+        if (content == 1) strcpy(name, "ITEM.TITLE");
+        else if (content == 4) strcpy(name, "ITEM.ARTIST");
+        else snprintf(name, sizeof name, "%u", content);
+        int wrote = snprintf(all + used, sizeof all - used, "tag: %s = %.*s\n", name, (int)(to - from), p->label + from);
+        if (wrote < 0 || (size_t)wrote >= sizeof all - used) break;
+        used += (size_t)wrote;
+        found++;
+    }
+    if (!found || !strcmp(all, p->last_tags)) return;                    /* nothing new: sent again */
+    strcpy(p->last_tags, all);
+    p->tags += found;
+    fputs(all, p->say);
+    fflush(p->say);
+}
+
 static void dynamic_label(struct pad *p)
 {
     const uint8_t *buffer = p->dls;
@@ -130,7 +180,12 @@ static void dynamic_label(struct pad *p)
     p->dls_size = -1;
     if (crc16(buffer, (size_t)size + 2) != (buffer[size + 2] << 8 | buffer[size + 3])) { issue(WARNING, "dls-crc", 1); return; }
     if (command) {
-        if ((buffer[0] & 0x0F) == 1) p->toggle = -1;          /* clear display */
+        if ((buffer[0] & 0x0F) == 1) {                        /* clear display */
+            p->toggle = -1;
+            p->shown = 0;
+        } else if ((buffer[0] & 0x0F) == 2) {
+            label_tags(p, buffer + 2, size, buffer[1] >> 7);
+        }
         return;
     }
     int toggle = buffer[0] >> 7;

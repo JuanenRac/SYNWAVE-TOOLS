@@ -21,6 +21,24 @@ void issues_print(FILE *out, int json);
 /* ---- check sums ----------------------------------------------------------- */
 uint16_t crc16(const uint8_t *data, size_t size);   /* CRC-16/CCITT of DAB, inverted */
 
+/* ---- PFT and the network --------------------------------------------------- */
+#define PFT_PACKET_BYTES (1u << 16)
+
+/* Restores the `lost` bytes at `erasures` (zeros there) of a chunk of k data and 48 parity bytes. 1 when it could. */
+int rs_repair(uint8_t *chunk, unsigned k, const unsigned *erasures, unsigned lost);
+
+struct pft;
+/* Takes an AF packet; returns -1 to go on, or the exit code to stop with. */
+typedef int (*pft_deliver)(const uint8_t *packet, size_t size);
+struct pft *pft_new(pft_deliver deliver);
+int pft_fragment(struct pft *pft, const uint8_t *data, size_t size);   /* as pft_deliver */
+int pft_flush(struct pft *pft);                                        /* the packets still waiting, at the end */
+void pft_free(struct pft *pft);
+
+int udp_open(const char *spec, double silence_seconds);
+long udp_receive(int socket_number, uint8_t *data, size_t room);
+void udp_close(int socket_number);
+
 /* ---- ensemble information (FIC) ------------------------------------------- */
 #define MAX_SERVICES 64
 #define MAX_COMPONENTS 8
@@ -51,6 +69,7 @@ void pad_feed(struct pad *pad, const uint8_t *field, size_t size);
 void pad_gap(struct pad *pad);
 unsigned long pad_labels(const struct pad *pad);
 unsigned long pad_pictures(const struct pad *pad);
+unsigned long pad_tags(const struct pad *pad);       /* DL Plus tags received */
 void pad_free(struct pad *pad);
 
 /* ---- sound out ------------------------------------------------------------ */

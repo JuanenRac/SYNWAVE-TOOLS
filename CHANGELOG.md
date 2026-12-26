@@ -4,6 +4,9 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- `synwave-rx`: PFT fragments that are lost are restored with Reed-Solomon; a packet beyond repair is counted and the sound keeps its time.
+- `synwave-rx`: EDI over UDP (`udp://[HOST]:PORT`, also multicast, `--timeout`); without a host only this computer is listened on.
+- `synwave-rx`: the DL Plus tags of the dynamic label (title, artist and the others by number).
 - Package build (started by hand): the tools part of the compute module as a package that, once signed and published with a release, Studio can install and take back.
 - Native receiver `synwave-rx` (`src/native`, C): ETI(NI) and EDI in, DAB layer II and DAB+ (libfaad2 when installed) out as WAV or raw samples,
   dynamic label and slideshow, also from a pipe. A separate program that nothing starts by itself; the receiver in Python stays as it is.
