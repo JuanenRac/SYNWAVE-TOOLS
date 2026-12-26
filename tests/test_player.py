@@ -120,8 +120,7 @@ class PiecesTest(unittest.TestCase):
     def test_edi_starts_at_a_whole_piece(self):
         blocks = [b"end of a piece AF\x00\x00\x00\x02xx" + b"1234ab"]
         source = player.transport.Source(lambda: blocks.pop(0) if blocks else b"")
-        found = list(native.pieces(source, "edi"))
-        self.assertIn(b"AF\x00\x00\x00\x02xx1234ab", found)
+        self.assertEqual(list(native.pieces(source, "edi")), [b"AF\x00\x00\x00\x02xx1234ab"])
 
     def test_eti_is_given_in_frames_and_datagrams_as_they_come(self):
         blocks = [bytes(7000), bytes(5288)]

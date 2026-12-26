@@ -47,7 +47,8 @@ def pieces(source, kind: str | None):
             def read(self, _size):
                 return source.some()
 
-        yield from edi_pieces(Blocks())
+        # What comes before the first mark is handed on too by edi_pieces: synwave-rx would take it for ETI(NI).
+        yield from (piece for piece in edi_pieces(Blocks()) if piece[:2] in (b"AF", b"PF"))
     else:
         yield from iter(lambda: source.read(eti.FRAME_BYTES), b"")
 
