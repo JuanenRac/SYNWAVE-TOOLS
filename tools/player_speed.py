@@ -10,15 +10,18 @@
 
 Each measure is a process of its own that serves the page, asks for the whole sound of one service without waiting for the
 clock and reads it. Processor time: that process and its synwave-rx together. Memory: the largest resident size of the
-process of the page and, apart, that of its synwave-rx. The same amount of sound has to come out of both.
+process of the page and, apart, that of synwave-rx by itself (VmHWM, read while it receives the same service: what the
+system counts for a child also has the memory of the process it came from). The same amount of sound has to come out.
 """
 from __future__ import annotations
 
 import hashlib
 import json
 import os
+import re
 import subprocess
 import sys
+import threading
 import urllib.request
 from pathlib import Path
 
@@ -42,9 +45,40 @@ def one(decoder: str, stream: str, sid: str) -> None:
     server.server_close()
     own, children = resource.getrusage(resource.RUSAGE_SELF), resource.getrusage(resource.RUSAGE_CHILDREN)
     print(json.dumps({"cpu": own.ru_utime + own.ru_stime + children.ru_utime + children.ru_stime,
-                      "own_kib": own.ru_maxrss, "rx_kib": children.ru_maxrss, "bytes": len(sound) - 44,
+                      "kib": own.ru_maxrss, "bytes": len(sound) - 44,
                       "rate": int.from_bytes(sound[28:32], "little"),  # bytes a second, from the header of the WAV
                       "digest": hashlib.sha256(sound[44:]).hexdigest()}))
+
+
+def receiver_kib(program: str, stream: str, sid: str, wanted: int) -> int:
+    """The largest resident size of synwave-rx in KiB: its input is left open until most of the sound has come out."""
+    process = subprocess.Popen([program, "-", "--service", sid, "--pcm", "-"], stdin=subprocess.PIPE,
+                               stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+
+    def feed() -> None:
+        process.stdin.write(Path(stream).read_bytes())
+        process.stdin.flush()
+
+    feeder = threading.Thread(target=feed)
+    feeder.start()
+    got = 0
+    while got < wanted * 9 // 10:
+        data = process.stdout.read1(65536)
+        if not data:
+            break
+        got += len(data)
+    status = Path(f"/proc/{process.pid}/status").read_text(encoding="ascii")
+    found = re.search(r"^VmHWM:\s+(\d+) kB", status, re.MULTILINE)
+    rest = threading.Thread(target=process.stdout.read)
+    rest.start()
+    feeder.join()
+    process.stdin.close()
+    rest.join()
+    process.wait(60)
+    process.stdout.close()
+    if found is None or got < wanted * 9 // 10:
+        raise SystemExit(f"synwave-rx gave {got} of {wanted} bytes of service {sid}")
+    return int(found[1])
 
 
 def main(arguments: list[str]) -> int:
@@ -63,8 +97,11 @@ def main(arguments: list[str]) -> int:
                 print(done.stderr, file=sys.stderr)
                 return 1
             found[decoder] = value = json.loads(done.stdout.strip().splitlines()[-1])
+            alone = "-"
+            if decoder == "native":
+                alone = f"{receiver_kib(os.environ['SYNWAVE_RX'], stream, sid, value['bytes']) / 1024:.1f}"
             rows.append(f"| {sid} | {decoder} | {value['bytes'] / value['rate']:.1f} | {value['cpu']:.2f} | "
-                        f"{value['own_kib'] / 1024:.1f} | {value['rx_kib'] / 1024:.1f} |")
+                        f"{value['kib'] / 1024:.1f} | {alone} |")
         sizes = found["python"]["bytes"], found["native"]["bytes"]
         # Layer II may round one step apart, so the sizes have to be the same and not the bytes.
         if sizes[0] != sizes[1] or sizes[0] <= 0:
