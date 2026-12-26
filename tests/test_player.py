@@ -5,8 +5,10 @@
 # =============================================================================
 """The page of the player, with a simulated stream; nothing leaves this computer and no sound is played."""
 import base64
+import contextlib
 import io
 import json
+import os
 import re
 import tempfile
 import unittest
@@ -16,7 +18,7 @@ from pathlib import Path
 from unittest import mock
 
 import test_receiver as samples
-from synwave_tools import player, webpage
+from synwave_tools import native, player, webpage
 
 
 class PlayerTest(unittest.TestCase):
@@ -100,6 +102,33 @@ class PlayerTest(unittest.TestCase):
         self.assertEqual(self.status(url + "/")[0], 401)
         token = base64.b64encode(b"any:secret").decode()
         self.assertEqual(self.status(url + "/", {"Authorization": "Basic " + token})[0], 200)
+
+    def test_which_decoder(self):
+        with mock.patch.dict(os.environ, {"SYNWAVE_RX": str(self.stream)}):
+            self.assertEqual(native.find_program(), str(self.stream))
+        with mock.patch.dict(os.environ, {"SYNWAVE_RX": ""}), mock.patch("shutil.which", return_value="/usr/bin/synwave-rx"):
+            self.assertIsNone(native.find_program())  # an empty name switches it off
+        errors = io.StringIO()
+        with mock.patch.dict(os.environ, {"SYNWAVE_RX": ""}), contextlib.redirect_stderr(errors):
+            self.assertEqual(player.main([str(self.stream), "--decoder", "native"]), 2)
+        self.assertIn("synwave-rx", errors.getvalue())
+
+
+class PiecesTest(unittest.TestCase):
+    """What synwave-rx is given from a stream that was taken up in the middle of a piece."""
+
+    def test_edi_starts_at_a_whole_piece(self):
+        blocks = [b"end of a piece AF\x00\x00\x00\x02xx" + b"1234ab"]
+        source = player.transport.Source(lambda: blocks.pop(0) if blocks else b"")
+        self.assertEqual(list(native.pieces(source, "edi")), [b"AF\x00\x00\x00\x02xx1234ab"])
+
+    def test_eti_is_given_in_frames_and_datagrams_as_they_come(self):
+        blocks = [bytes(7000), bytes(5288)]
+        source = player.transport.Source(lambda: blocks.pop(0) if blocks else b"")
+        self.assertEqual([len(piece) for piece in native.pieces(source, None)], [6144, 6144])
+        datagrams = [b"AFone", b"AFtwo"]
+        source = player.transport.Source(lambda: datagrams.pop(0) if datagrams else b"", datagrams=True)
+        self.assertEqual(list(native.pieces(source, None)), [b"AFone", b"AFtwo"])
 
 
 if __name__ == "__main__":

@@ -5,6 +5,7 @@
 # =============================================================================
 """The native receiver (src/native/rx) on the invented streams of the tests, beside the receiver written in Python.
 Simulated data, no radio. Skipped where there is no C compiler."""
+import io
 import json
 import math
 import os
@@ -17,6 +18,8 @@ import sys
 import tempfile
 import time
 import unittest
+import urllib.error
+import urllib.request
 import wave
 from pathlib import Path
 from unittest import mock
@@ -24,7 +27,7 @@ from unittest import mock
 import dab_samples as dab
 import dabplus_samples as plus
 import mp2_samples
-from synwave_tools import mp2
+from synwave_tools import mp2, player
 from test_receiver import LABEL, dab_fic, dab_plus_audio, dab_plus_eti, mp2_eti
 
 SOURCES = Path(__file__).resolve().parent.parent / "src" / "native" / "rx"
@@ -274,6 +277,89 @@ class NativeReceiverTest(unittest.TestCase):
                 broken[random.randrange(len(broken))] ^= 1 << random.randrange(8)
             code, _, err = self.run_it("-", "--first", data=bytes(broken))
             self.assertIn(code, (0, 1, 2), f"seed {seed}: {err}")
+
+    # The web player with synwave-rx as its decoder --------------------------------------------
+
+    def served(self, source: str):
+        patchers = [mock.patch.object(player, "LEAD_SECONDS", 3600.0),  # without waiting for the clock
+                    mock.patch.dict(os.environ, {"SYNWAVE_FAAD": str(self.faad)})]
+        for patcher in patchers:
+            patcher.start()
+            self.addCleanup(patcher.stop)
+        heard = player.Player(source, object(), str(self.program))
+        server = player.serve(heard, ":0")
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        return heard, f"http://127.0.0.1:{server.server_address[1]}"
+
+    def fetch(self, url: str):
+        try:
+            with urllib.request.urlopen(url, timeout=60) as answer:
+                return answer.status, answer.read()
+        except urllib.error.HTTPError as error:
+            with error:
+                return error.code, b""
+
+    def test_player_gives_the_sound_of_synwave_rx(self):
+        source = self.save("a.eti", mp2_eti())
+        self.run_it(source, "--wav", "direct.wav")
+        heard, url = self.served(source)
+        code, sound = self.fetch(url + "/audio.wav?service=4001")
+        self.assertEqual(code, 200)
+        self.assertEqual(sound[:4] + sound[8:12], b"RIFFWAVE")
+        with wave.open(str(self.folder / "direct.wav")) as direct:
+            self.assertEqual(sound[44:], direct.readframes(direct.getnframes()))
+        now = heard.now()
+        self.assertEqual((now["sid"], now["error"]), ("4001", None))
+        self.assertIsNotNone(now["peak_dbfs"])
+
+    def test_player_label_and_picture_of_synwave_rx(self):
+        picture = b"\x89PNG\r\n\x1a\n" + bytes(range(256))
+        pads = plus.mot_fields(plus.mot_groups("chain.png", picture))
+        pads += [part for group in plus.label_groups("Simulated label") for part in plus.group_fields(2, 3, group)]
+        audio = plus.stream(pads)
+        eti = b"".join(dab.eti(n, data=audio[n * 192:(n + 1) * 192]) for n in range(len(audio) // 192))
+        heard, url = self.served(self.save("a.eti", eti))
+        code, sound = self.fetch(url + "/audio.wav?service=4001")
+        self.assertEqual(code, 200)
+        self.assertGreater(len(sound), 44)
+        now = heard.now()
+        self.assertEqual((now["label"], now["pictures"]), ("Simulated label", 1))
+        self.assertEqual(self.fetch(url + "/slide")[1], picture)
+
+    def test_player_receives_live_edi_with_lost_fragments_through_synwave_rx(self):
+        packets = self.fragments(1000)
+        stream = b"".join(part for n, packet in enumerate(packets) for index, part in enumerate(packet) if index != n % 6)
+        pipe = io.BytesIO(stream)
+        patcher = mock.patch("sys.stdin", mock.Mock(buffer=pipe))
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        heard, url = self.served("-")
+        found = json.loads(self.fetch(url + "/services.json")[1])
+        self.assertEqual([s["sid"] for s in found["services"]], ["4001"])
+        listed_up_to = pipe.tell()
+        code, sound = self.fetch(url + "/audio.wav?service=4001")
+        self.assertEqual(code, 200)
+        self.assertEqual(heard.kind, "edi")
+        self.assertGreater(len(sound), 44 + 48000 * 4)  # more than a second of what was left
+        self.assertGreater(pipe.tell(), listed_up_to)
+        self.assertFalse(pipe.closed)
+
+    def test_player_receives_live_eti_through_synwave_rx(self):
+        pipe = io.BytesIO(mp2_eti(700))
+        patcher = mock.patch("sys.stdin", mock.Mock(buffer=pipe))
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        _, url = self.served("-")
+        self.assertEqual(self.fetch(url + "/services.json")[0], 200)
+        code, sound = self.fetch(url + "/audio.wav?service=4001")
+        self.assertEqual(code, 200)
+        self.assertGreater(len(sound), 44 + 48000)
+
+    def test_player_refuses_a_service_that_synwave_rx_does_not_find(self):
+        heard, url = self.served(self.save("a.eti", mp2_eti()))
+        self.assertEqual(self.fetch(url + "/audio.wav?service=9999")[0], 404)
+        self.assertEqual(heard.now()["error"], "failed")
 
     def test_labels_are_escaped_in_json(self):
         with mock.patch.object(dab, "label", lambda extension, ident, text, flags=0xF800: dab.fig(1, bytes([extension])

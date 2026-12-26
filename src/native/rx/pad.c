@@ -258,8 +258,6 @@ static void save_picture(struct pad *p, const uint8_t *head, size_t head_size, c
     char file_name[160];
     p->pictures++;
     snprintf(file_name, sizeof file_name, "slide-%03lu-%s.%s", p->pictures, *name ? name : "picture", extension);
-    fprintf(p->say, "picture: %s (%zu bytes)\n", file_name, body_size);
-    fflush(p->say);
     if (p->folder) {
         FILE *file = in_folder(p, file_name, "wb");
         if (file) {
@@ -267,6 +265,9 @@ static void save_picture(struct pad *p, const uint8_t *head, size_t head_size, c
             fclose(file);
         }
     }
+    /* said once the file is whole: whoever reads the line can open it */
+    fprintf(p->say, "picture: %s (%zu bytes)\n", file_name, body_size);
+    fflush(p->say);
 }
 
 static void complete(struct pad *p, struct object *o)

@@ -9,7 +9,8 @@ ensemble of odr-dabmux. Simulated data, no radio.
 
     python3 tools/formats_check.py WORK_DIR ETI_TOOLS_DIR
 
-na2ni gives a second frame of its own when it starts, so one frame of its output may differ.
+na2ni gives a second frame of its own when it starts, so one frame of its output may differ: the frames are lined up by
+their count before they are compared, and that one does not move the others.
 
 eti-tools reads what the converter writes (na2ni the G.704 line, ts2na and fedi2eti the transport streams) and writes a
 transport stream the converter reads (na2ts); odr-dabmux publishes over ZeroMQ and odr-dabmod subscribes to the
@@ -26,30 +27,48 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import convert_check as base  # noqa: E402
 
 FRAMES = base.FRAMES
+FCT = 250  # the frame count of ETI goes from 0 to 249
 
 
-def differences(got: list, theirs: list) -> tuple[int, int, str]:
-    """(where `got` starts in `theirs`, how many of its frames are equal, what differs in the first that do not)."""
-    at = max(0, next((theirs.index(frame) - i for i, frame in enumerate(got[:20]) if frame in theirs), 0))
-    wrong = [i for i, (a, b) in enumerate(zip(got, theirs[at:])) if a != b]
+def differences(got: list, theirs: list) -> tuple[int, int, int, int, str]:
+    """Lines `got` up with `theirs` by the frame count (FCT, the first field of a frame) before comparing, so that a
+    frame that comes twice or is left out does not move all that follow. Gives (where the first equal frame is in
+    `theirs`, how many frames are equal, how many of `got` are not, how many of `theirs` between the first and the last
+    equal one have no equal in `got`, what is wrong with the first three)."""
+    start = next(((i, theirs.index(frame)) for i, frame in enumerate(got[:20]) if frame in theirs), None)
+    if start is None:
+        return 0, 0, len(got), 0, "; none of the first 20 frames is one of them"
+    first, at = start
+    place, last, equal, wrong = at, at, 0, list(range(first))
+    for i in range(first, len(got)):
+        if place >= len(theirs):
+            break  # past the end of the other: nothing to compare with
+        ahead = (got[i][0] - theirs[place][0]) % FCT
+        k = place + ahead
+        if ahead <= FCT // 2 and k < len(theirs) and theirs[k] == got[i]:
+            equal, last, place = equal + 1, k, k + 1
+        else:
+            wrong.append(i)  # a repeat, a stranger or a damaged frame: the place is kept
     names = ("count", "phase", "mode", "fic", "streams")
-    detail = "".join(f"; frame {i} differs in {[n for n, a, b in zip(names, got[i], theirs[at + i]) if a != b]}"
-                     + (f" (it is frame {theirs.index(got[i])})" if got[i] in theirs else " (it is none of them)")
-                     for i in wrong[:3])
-    return at, sum(a == b for a, b in zip(got, theirs[at:])), detail
+    detail = ""
+    for i in wrong[:3]:
+        same = next((frame for frame in theirs[at:] if frame[0] == got[i][0]), None)
+        what = [n for n, a, b in zip(names, got[i], same) if a != b] if same else "all"
+        detail += f"; frame {i} (FCT {got[i][0]}) differs in {what or 'nothing: it comes again'}"
+    return at, equal, len(wrong), last - at + 1 - equal, detail
 
 
 def compare(what: str, path: Path, theirs: list, least: int, damaged: int = 0) -> None:
-    """At least `least` frames, all of them those of `theirs` but for `damaged`."""
+    """At least `least` frames of `theirs`; at most `damaged` of what was got are not one of them in its turn, and at
+    most as many of theirs are missing between the first and the last."""
     try:
         got = base.logical(path)
     except (OSError, ValueError) as error:
         base.expect(what, False, f"({error})")
         return
-    at, equal, detail = differences(got, theirs)
-    compared = min(len(got), len(theirs) - at)
-    base.expect(what, len(got) >= least and equal >= compared - damaged,
-                f"({equal} of {len(got)} frames equal, from frame {at} of {len(theirs)}{detail})")
+    at, equal, wrong, missing, detail = differences(got, theirs)
+    base.expect(what, len(got) >= least and equal >= least - damaged and wrong <= damaged and missing <= damaged,
+                f"({equal} of {len(got)} frames equal, {missing} missing, from frame {at} of {len(theirs)}{detail})")
 
 
 def program(folder: Path, command: str) -> None:
