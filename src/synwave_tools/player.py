@@ -486,8 +486,8 @@ def main(arguments: list[str] | None = None) -> int:
             raise ValueError("there is no synwave-rx: build it (src/native) or name it in SYNWAVE_RX")
         server = serve(Player(options.input, aac.load(), program), options.web, password)
         host = options.web.rpartition(":")[0] or "127.0.0.1"
-        print(f"the sound is decoded by {program or 'this program'}", flush=True)
         print(f"page at http://{host}:{server.server_address[1]}/ (Ctrl+C ends)", flush=True)
+        print(f"the sound is decoded by {program or 'this program'}", flush=True)
         threading.Event().wait()
     except KeyboardInterrupt:
         return 0

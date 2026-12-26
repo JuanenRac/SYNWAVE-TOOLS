@@ -10,7 +10,7 @@
 
 Each measure is a process of its own that serves the page, asks for the whole sound of one service without waiting for the
 clock and reads it. Processor time: that process and its synwave-rx together. Memory: the largest resident size of the
-process plus, when there is one, that of its synwave-rx. The same sound has to come out of both.
+process of the page and, apart, that of its synwave-rx. The same amount of sound has to come out of both.
 """
 from __future__ import annotations
 
@@ -42,7 +42,8 @@ def one(decoder: str, stream: str, sid: str) -> None:
     server.server_close()
     own, children = resource.getrusage(resource.RUSAGE_SELF), resource.getrusage(resource.RUSAGE_CHILDREN)
     print(json.dumps({"cpu": own.ru_utime + own.ru_stime + children.ru_utime + children.ru_stime,
-                      "kib": own.ru_maxrss + children.ru_maxrss, "bytes": len(sound) - 44,
+                      "own_kib": own.ru_maxrss, "rx_kib": children.ru_maxrss, "bytes": len(sound) - 44,
+                      "rate": int.from_bytes(sound[28:32], "little"),  # bytes a second, from the header of the WAV
                       "digest": hashlib.sha256(sound[44:]).hexdigest()}))
 
 
@@ -51,7 +52,7 @@ def main(arguments: list[str]) -> int:
         one(*arguments[1:])
         return 0
     stream = str(Path(arguments[0]).resolve())
-    rows = ["| service | decoder | sound s | processor s | peak memory MiB |", "|---|---|---|---|---|"]
+    rows = ["| service | decoder | sound s | processor s | page process MiB | synwave-rx MiB |", "|---|---|---|---|---|---|"]
     failed = False
     for sid in arguments[1:]:
         found = {}
@@ -62,7 +63,8 @@ def main(arguments: list[str]) -> int:
                 print(done.stderr, file=sys.stderr)
                 return 1
             found[decoder] = value = json.loads(done.stdout.strip().splitlines()[-1])
-            rows.append(f"| {sid} | {decoder} | {value['bytes'] / 192000:.1f} | {value['cpu']:.2f} | {value['kib'] / 1024:.1f} |")
+            rows.append(f"| {sid} | {decoder} | {value['bytes'] / value['rate']:.1f} | {value['cpu']:.2f} | "
+                        f"{value['own_kib'] / 1024:.1f} | {value['rx_kib'] / 1024:.1f} |")
         sizes = found["python"]["bytes"], found["native"]["bytes"]
         # Layer II may round one step apart, so the sizes have to be the same and not the bytes.
         if sizes[0] != sizes[1] or sizes[0] <= 0:

@@ -314,7 +314,7 @@ class NativeReceiverTest(unittest.TestCase):
         self.assertIsNotNone(now["peak_dbfs"])
 
     def test_player_label_and_picture_of_synwave_rx(self):
-        picture = b"\x89PNG" + bytes(range(256))
+        picture = b"\x89PNG\r\n\x1a\n" + bytes(range(256))
         pads = plus.mot_fields(plus.mot_groups("chain.png", picture))
         pads += [part for group in plus.label_groups("Simulated label") for part in plus.group_fields(2, 3, group)]
         audio = plus.stream(pads)
@@ -328,7 +328,7 @@ class NativeReceiverTest(unittest.TestCase):
         self.assertEqual(self.fetch(url + "/slide")[1], picture)
 
     def test_player_receives_live_edi_with_lost_fragments_through_synwave_rx(self):
-        packets = self.fragments(400)
+        packets = self.fragments(1000)
         stream = b"".join(part for n, packet in enumerate(packets) for index, part in enumerate(packet) if index != n % 6)
         pipe = io.BytesIO(stream)
         patcher = mock.patch("sys.stdin", mock.Mock(buffer=pipe))
