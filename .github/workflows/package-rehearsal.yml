@@ -1,0 +1,64 @@
+# =============================================================================
+# SYNWAVE - rehearsal of the installable package
+# Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+# GPL-3.0-or-later - see LICENSE
+# =============================================================================
+# Builds the package of each processor as a release does, then installs it in Debian trixie, the system of the compute
+# module, with no compiler there. It signs and publishes nothing.
+
+name: Package rehearsal
+
+on:
+  pull_request:
+    paths:
+      - "src/**"
+      - "tools/make_package.py"
+      - ".github/workflows/package-rehearsal.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: package-rehearsal-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+jobs:
+  rehearsal:
+    name: Pack and install (${{ matrix.arch }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-24.04
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Build and pack
+        env:
+          ARCH: ${{ matrix.arch }}
+        run: |
+          set -euo pipefail
+          cmake -S src/native -B build -DCMAKE_BUILD_TYPE=Release
+          cmake --build build --target synwave-rx -j 4
+          python3 tools/make_package.py --build build --out out --arch "$ARCH"
+          mkdir unpacked
+          tar -xzf out/*.tgz -C unpacked
+
+      - name: Install and run in Debian trixie
+        run: |
+          docker run --rm -v "$PWD/unpacked:/package:ro" debian:trixie bash -c '
+            set -e
+            apt-get update -qq
+            apt-get install -y -qq --no-install-recommends python3 > /dev/null
+            /package/synwave-rx --help > /dev/null
+            PYTHONPATH=/package python3 -B -m synwave_tools.receiver --help > /dev/null
+          '

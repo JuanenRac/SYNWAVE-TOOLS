@@ -4,6 +4,10 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+### Added
+
+- The package build gives one installable package for arm64 and one for amd64 (`tools/make_package.py`), now with the native receiver `synwave-rx` beside the Python programs.
+
 ## [0.0.7] - Installable package with the native receiver
 
 - Player: the sound, the dynamic label, the pictures and the level come from the native receiver `synwave-rx` when the computer has it
