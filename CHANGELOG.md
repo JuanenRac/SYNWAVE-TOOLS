@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+## [0.0.6] - Native receiver with error repair, UDP input and DL Plus
+
 - `synwave-rx`: PFT fragments that are lost are restored with Reed-Solomon; a packet beyond repair is counted and the sound keeps its time.
 - `synwave-rx`: EDI over UDP (`udp://[HOST]:PORT`, also multicast, `--timeout`); without a host only this computer is listened on.
 - `synwave-rx`: the DL Plus tags of the dynamic label (title, artist and the others by number).
