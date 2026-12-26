@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- Project manifest: maturity `functional` and evidence `simulator`, shown by the README files and the banner. Tried with automated tests and simulation, not on real hardware.
+
 ### Added
 
 - The package build gives one installable package for arm64 and one for amd64 (`tools/make_package.py`), now with the native receiver `synwave-rx` beside the Python programs.
