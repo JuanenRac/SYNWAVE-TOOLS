@@ -93,7 +93,8 @@ some-demodulator | python -m synwave_tools.player -                          # l
 
 A simple graphical player: a page in eight languages with the services of the stream, a play button, the dynamic label, the slideshow picture and the
 level. It is a command of its own and nothing else starts it. The browser plays the sound (an endless WAV), so no sound library is needed; a stream is
-decoded only while somebody listens. A file is played from its start at its own speed, up to four listeners at once; a network input and standard input have one listener. Standard
+decoded only while somebody listens. When the computer has `synwave-rx` (below; in the `PATH` or named in `SYNWAVE_RX`) it does the decoding, else
+Python does; `--decoder native` or `--decoder python` chooses, and an empty `SYNWAVE_RX` hides the native receiver. A file is played from its start at its own speed, up to four listeners at once; a network input and standard input have one listener. Standard
 input is read live: with `synwave-iq2eti` of SYNWAVE-RF-ANALYZER (`synwave-iq2eti - -`) in front, I/Q samples that arrive through a pipe, from a
 recording or a simulated tuner, are heard in the page.
 DAB+ needs libfaad2 on the computer that runs the player. It listens on 127.0.0.1 unless another address is written, and `--password-file FILE` asks
@@ -117,6 +118,16 @@ build/native/synwave-rx udp://:12000 --first --pcm - | some-player              
 An EDI input of `udp://[HOST]:PORT` takes one AF packet or PFT fragment a datagram; without a host only this computer is listened on, a multicast
 address is joined, and `--timeout SECONDS` (10) of silence ends it (0: never). It is not available on Windows. PFT fragments that are lost are restored
 with the Reed-Solomon code when the sender added it; a packet beyond repair is counted (`pft-unrecoverable`) and the sound keeps its time.
+**Installing.** On Linux the same build installs `synwave-rx`, the Python programs and the command `synwave-tools` (`synwave-tools receiver`,
+`synwave-tools player`, ...), whose player uses that `synwave-rx`. `cpack` makes a Debian package of it:
+
+```bash
+sudo cmake --install build/native                                     # into /usr/local
+(cd build/native && cpack -G DEB) && sudo apt install ./build/native/synwave-tools_*.deb
+```
+
+The package depends on Python 3.11 or newer and recommends libfaad2 and NumPy. It starts nothing. It is not signed.
+
 What stays with the Python receiver: the report in full and the audio as received (`--untouched`). It receives no radio. What it takes beside `dablin`
 is measured by SYNWAVE-TEST.
 

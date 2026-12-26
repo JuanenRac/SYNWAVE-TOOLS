@@ -5,7 +5,9 @@
 # =============================================================================
 # One ensemble with AAC LC, layer II, HE-AAC and HE-AAC v2 services (simulated signals, no radio) is received by
 # synwave_tools.receiver and by dablin, and the two sounds are compared. dablin, twolame and ODR-AudioEnc are test
-# programs of this job only: nothing of them is part of or shipped with SYNWAVE.
+# programs of this job only: nothing of them is part of or shipped with SYNWAVE. The same ensemble is then modulated,
+# given out by a simulated tuner, demodulated and received live (tools/sdr_check.py), and the Debian package of the
+# native receiver is built, installed and used.
 
 name: Receiver
 
@@ -39,6 +41,12 @@ jobs:
           sudo apt-get install --yes --no-install-recommends python3-numpy
       - name: The same samples with and without NumPy
         run: PYTHONPATH=src:tests /usr/bin/python3 -m unittest -v test_audio test_receiver
+      - name: Processor time and memory of the player with each decoder (a minute of layer II)
+        run: |
+          cmake -S src/native -B "$RUNNER_TEMP/native" -DCMAKE_BUILD_TYPE=Release
+          cmake --build "$RUNNER_TEMP/native" --parallel 4
+          PYTHONPATH=src:tests /usr/bin/python3 -c "import sys, test_receiver; open(sys.argv[1], 'wb').write(test_receiver.mp2_eti(2500))" "$RUNNER_TEMP/minute.eti"
+          SYNWAVE_RX="$RUNNER_TEMP/native/synwave-rx" /usr/bin/python3 tools/player_speed.py "$RUNNER_TEMP/minute.eti" 4001
       - name: Measure, against the decoder written in plain Python only
         run: |
           # the last version whose synthesis filter was plain Python only
@@ -69,6 +77,48 @@ jobs:
           ASAN_OPTIONS: exitcode=99
           UBSAN_OPTIONS: halt_on_error=1:exitcode=99
         run: python3 -m unittest -v test_native_receiver
+
+  package:
+    name: Debian package of the receiver (${{ matrix.runner }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build the package
+        run: |
+          cmake -S src/native -B "$RUNNER_TEMP/native" -DCMAKE_BUILD_TYPE=Release
+          cmake --build "$RUNNER_TEMP/native" --parallel 4
+          (cd "$RUNNER_TEMP/native" && cpack -G DEB)
+      - name: Install it and receive with what was installed
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends "$RUNNER_TEMP"/native/synwave-tools_*.deb
+          PYTHONPATH=src:tests /usr/bin/python3 -c "import sys, test_receiver; open(sys.argv[1], 'wb').write(test_receiver.mp2_eti())" "$RUNNER_TEMP/a.eti"
+          cd "$RUNNER_TEMP"
+          synwave-rx a.eti --list
+          synwave-rx a.eti --service 4001 --wav rx.wav
+          synwave-tools receiver a.eti --list
+          synwave-tools player a.eti --decoder native --web 127.0.0.1:18081 > player.log &
+          page=$!
+          curl --silent --show-error --fail --retry 20 --retry-connrefused --retry-delay 1 --max-time 30 --output page.wav "http://127.0.0.1:18081/audio.wav?service=4001"
+          kill "$page"
+          cat player.log
+          grep -q "decoded by /usr/bin/synwave-rx" player.log
+          cmp <(tail -c +45 rx.wav) <(tail -c +45 page.wav)
+      - name: Upload the package
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: synwave-tools-deb-${{ matrix.runner }}
+          path: ${{ runner.temp }}/native/synwave-tools_*.deb
+          if-no-files-found: error
+          retention-days: 7
 
   compare:
     name: Same sound as an independent receiver
@@ -109,10 +159,28 @@ jobs:
         run: |
           dablin -h 2>&1 || true
           /usr/bin/python3 tools/receiver_check.py "$RUNNER_TEMP/ENCODER-build/synwave-encoderd" "$RUNNER_TEMP/MUX-build/synwave-muxd" "$RUNNER_TEMP/odr/odr-audioenc" "$RUNNER_TEMP/work"
+      - name: Build the modulator and the demodulator of the simulated reception
+        run: |
+          for name in RF RF-ANALYZER; do
+            git clone --quiet --depth 1 "https://github.com/JuanenRac/SYNWAVE-$name.git" "$RUNNER_TEMP/$name"
+            cmake -S "$RUNNER_TEMP/$name" -B "$RUNNER_TEMP/$name-build" -DCMAKE_BUILD_TYPE=Release
+          done
+          cmake --build "$RUNNER_TEMP/RF-build" --parallel 4 --target synwave-dabmod
+          cmake --build "$RUNNER_TEMP/RF-ANALYZER-build" --parallel 4 --target synwave-iq2eti
+      - name: Receive from end to end with a simulated tuner
+        env:
+          SYNWAVE_RX: ${{ runner.temp }}/native/synwave-rx
+        run: /usr/bin/python3 tools/sdr_check.py "$RUNNER_TEMP/RF-build/synwave-dabmod" "$RUNNER_TEMP/RF-ANALYZER-build/synwave-iq2eti" "$RUNNER_TEMP/work"
+      - name: Processor time and memory of the player with each decoder
+        env:
+          SYNWAVE_RX: ${{ runner.temp }}/native/synwave-rx
+        run: /usr/bin/python3 tools/player_speed.py "$RUNNER_TEMP/work/out.eti" 4001 4002 4003 4004
       - name: Keep the sounds of a failed comparison
         if: failure()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: sounds
-          path: ${{ runner.temp }}/work
+          path: |
+            ${{ runner.temp }}/work
+            !${{ runner.temp }}/work/sdr.cu8
           retention-days: 1

@@ -10,7 +10,8 @@ button, the dynamic label, the picture and the level.
     python -m synwave_tools.player udp://127.0.0.1:12000
 
 It is a command of its own: nothing else starts it. It listens on 127.0.0.1 unless another address is written. The sound is
-decoded only while somebody listens, and the browser plays it: no sound library is needed here. A file is played from its
+decoded only while somebody listens, and the browser plays it: no sound library is needed here. It is decoded by `synwave-rx`
+(the native receiver) when the computer has it, else in Python (`--decoder` chooses). A file is played from its
 start at its own speed; a network input and standard input (live, for example from a demodulator) have one listener at a
 time. A password (HTTP Basic) is not encryption.
 """
@@ -26,7 +27,7 @@ import time
 import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-from synwave_tools import aac, edi, reception, transport, webpage
+from synwave_tools import aac, edi, native, reception, transport, webpage
 from synwave_tools.frames import LABEL_FRAMES, Checker
 from synwave_tools.receiver import SELECT_FRAMES, Meter, Receiver, Sound, find, services, sid_text, wav_header
 
@@ -177,14 +178,16 @@ class _Station:
         self.checker = Checker()
         self.analyzer = None
         self.on_frame = on_frame
+        self.kind: str | None = None
 
     def piece(self, data: bytes) -> None:
+        self.kind = "edi"
         if self.analyzer is None:
             self.analyzer = edi.Analyzer(checker=self.checker, on_frame=self.on_frame)
         self.analyzer.feed(data)
 
     def use_eti(self) -> None:
-        pass
+        self.kind = "eti"
 
     def frame(self, frame) -> None:
         self.on_frame(frame)
@@ -217,8 +220,10 @@ class _Network(Sound):
 class Player:
     """The source, the services of it and what the one who listens is hearing."""
 
-    def __init__(self, source: str, library=None) -> None:
-        self.source, self.library = source, library
+    def __init__(self, source: str, library=None, program: str | None = None) -> None:
+        """`program` is the file of synwave-rx that decodes; without it the sound is decoded in Python."""
+        self.source, self.library, self.program = source, library, program
+        self.kind: str | None = None  # "edi" or "eti", known once the services have been listed
         # Standard input is received live: it is opened once, never closed or played again, and read from where it is.
         self.live = transport.open_source(source) if source == "-" else None
         self.is_file = "://" not in source and self.live is None
@@ -237,6 +242,7 @@ class Player:
         finally:
             if source is not self.live:
                 source.close()
+            self.kind = station.kind or self.kind
         return station.checker
 
     def services(self) -> dict:
@@ -270,6 +276,9 @@ class Player:
         """Sends the sound of a service; `start` is called once, before the first sound, and gives the file to write to.
         ValueError when the service cannot be played."""
         state = {"sid": wanted, "label": None, "pictures": 0, "peak_dbfs": None, "error": None}
+        if self.program is not None:
+            self._play_native(wanted, start, state)
+            return
 
         def level(peaks: list) -> None:
             state["peak_dbfs"] = peaks
@@ -305,6 +314,47 @@ class Player:
         if not sound.form:
             state["error"] = state["error"] or "failed"
             raise ValueError("there is no sound of that service")
+
+    def _play_native(self, wanted: str, start, state: dict) -> None:
+        def news(name: str, value) -> None:
+            if name == "label":
+                state["label"] = value
+            elif name == "level":
+                state["peak_dbfs"] = value
+            elif name == "picture":
+                self.picture = value
+                state["pictures"] += 1
+            else:
+                state["error"] = "no_aac"
+
+        with self.lock:
+            self.current, self.picture = state, None
+        source = None if self.is_file else self.live or transport.open_source(self.source, NETWORK_SILENCE)
+        try:
+            decoding = native.Decoding(self.program, wanted, self.source if source is None else source, self.kind, news)
+            try:
+                header = decoding.header()
+                if len(header) < native.HEADER_BYTES:
+                    decoding.finish()
+                    state["error"] = state["error"] or "failed"
+                    raise ValueError("there is no sound of that service")
+                out = start()
+                out.write(header)
+                channels, rate = int.from_bytes(header[22:24], "little"), int.from_bytes(header[24:28], "little")
+                began, sent = time.monotonic(), 0
+                for data in decoding.sound():
+                    out.write(data)
+                    out.flush()
+                    sent += len(data)
+                    ahead = sent / (2 * channels * rate) - (time.monotonic() - began)
+                    if ahead > LEAD_SECONDS:  # never far ahead of the clock
+                        time.sleep(ahead - LEAD_SECONDS)
+                decoding.finish()
+            finally:
+                decoding.close()
+        finally:
+            if source is not None and source is not self.live:
+                source.close()
 
     def now(self) -> dict:
         with self.lock:
@@ -422,6 +472,8 @@ def main(arguments: list[str] | None = None) -> int:
     parser.add_argument("--web", default="127.0.0.1:8081", metavar="ADDRESS:PORT",
                         help="address of the page (default 127.0.0.1:8081: this computer only)")
     parser.add_argument("--password-file", metavar="FILE", help="the page asks for this password (any user name)")
+    parser.add_argument("--decoder", choices=("auto", "native", "python"), default="auto",
+                        help="who decodes the sound: synwave-rx (native) or this program (python); auto: synwave-rx when there is one")
     options = parser.parse_args(arguments)
     server = None
     try:
@@ -429,8 +481,12 @@ def main(arguments: list[str] | None = None) -> int:
             with open(options.input, "rb"):
                 pass
         password = transport.read_password(options.password_file) if options.password_file else None
-        server = serve(Player(options.input, aac.load()), options.web, password)
+        program = None if options.decoder == "python" else native.find_program()
+        if options.decoder == "native" and program is None:
+            raise ValueError("there is no synwave-rx: build it (src/native) or name it in SYNWAVE_RX")
+        server = serve(Player(options.input, aac.load(), program), options.web, password)
         host = options.web.rpartition(":")[0] or "127.0.0.1"
+        print(f"the sound is decoded by {program or 'this program'}", flush=True)
         print(f"page at http://{host}:{server.server_address[1]}/ (Ctrl+C ends)", flush=True)
         threading.Event().wait()
     except KeyboardInterrupt:

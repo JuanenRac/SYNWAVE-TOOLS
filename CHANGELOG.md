@@ -4,6 +4,19 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- Player: the sound, the dynamic label, the pictures and the level come from the native receiver `synwave-rx` when the computer has it
+  (`SYNWAVE_RX` or the `PATH`); `--decoder auto|native|python` chooses. ETI(NI), EDI and PFT with losses, from a file or live.
+- Player: a live EDI stream taken up after the list of services starts again at a whole packet when `synwave-rx` decodes it.
+- `cmake --install` of `src/native` also installs the Python programs and the command `synwave-tools`; `cpack` makes a Debian package of the
+  whole receiver.
+- `synwave-rx`: the line that names a slideshow picture is written once its file is whole.
+- CI: the Debian package is built, installed and used on x86-64 and ARM64.
+- CI: reception from end to end with a simulated tuner (modulator, I/Q with noise and a frequency error, demodulator, `synwave-rx` and the
+  player), with no radio.
+- CI: processor time and memory of the player with each decoder (`tools/player_speed.py`).
+- CI: the ETI(NA), transport stream and ZeroMQ comparison lines the frames up by their count, so a frame that another program writes twice no
+  longer makes it fail at random.
+
 ## [0.0.6] - Native receiver with error repair, UDP input and DL Plus
 
 - `synwave-rx`: PFT fragments that are lost are restored with Reed-Solomon; a packet beyond repair is counted and the sound keeps its time.
