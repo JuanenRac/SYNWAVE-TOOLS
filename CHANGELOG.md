@@ -4,18 +4,14 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- Package build (started by hand): the tools part of the compute module as a package that, once signed and published with a release, Studio can install and take back.
 - Native receiver `synwave-rx` (`src/native`, C): ETI(NI) and EDI in, DAB layer II and DAB+ (libfaad2 when installed) out as WAV or raw samples,
   dynamic label and slideshow, also from a pipe. A separate program that nothing starts by itself; the receiver in Python stays as it is.
-
 - Player: `-` receives standard input live (for example the frames of a demodulator), one listener at a time.
-
 - CI: `synwave-rx` is built and tested with the sanitizers on x86-64 and ARM64, and compared with the Python receiver and `dablin` through the real libfaad2.
-
 - Inspector and EDI analyzer: an EDI file is read a block at a time, so the memory no longer grows with its size; the inspector with only a file
   does not load the option parser.
-
 - Screenshots of the README taken again from the current programs.
-
 - README (eight languages): the player in a web browser.
 
 ## [0.0.5] - Web player and faster analyzers and receiver
