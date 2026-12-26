@@ -9,9 +9,10 @@
  *     synwave-rx stream.eti --list
  *     synwave-rx stream.eti --service "Radio One" --wav out.wav [--out DIR] [--meter]
  *     some-source | synwave-rx - --service 4001 --pcm - | some-player
+ *     synwave-rx udp://:12000 --first --pcm -      (EDI from the network, until 10 s of silence)
  *
  * Exit code 0 without errors, 1 with errors (with --strict also with warnings), 2 when there is nothing to do.
- * The analyzers, the reports in full and EDI with lost fragments are in the Python receiver (synwave_tools.receiver).
+ * The analyzers and the reports in full are in the Python receiver (synwave_tools.receiver).
  */
 #include "rx.h"
 
@@ -47,8 +48,8 @@ struct frame {
 static struct {
     const char *input, *service, *out, *wav, *pcm;
     int subchannel, component, first, list, json, strict, realtime;
-    double meter;
-} options = { .subchannel = -1 };
+    double meter, timeout;
+} options = { .subchannel = -1, .timeout = 10 };
 
 static struct ensemble ensemble = { .eid = -1 };
 static struct sound *sound;
@@ -340,7 +341,7 @@ static int eti_frame(const uint8_t *data, struct frame *frame)
     return 1;
 }
 
-/* ---- EDI: AF packets, and PFT fragments when all of a packet arrive ------- */
+/* ---- EDI: AF packets, alone or in PFT fragments (pft.c) ------------------- */
 static int af_packet(const uint8_t *data, size_t size)
 {
     if (size < 12 || data[0] != 'A' || data[1] != 'F') { issue(ERROR, "af-sync", 1); return -1; }
@@ -380,87 +381,7 @@ static int af_packet(const uint8_t *data, size_t size)
     return deti ? take(&frame) : -1;
 }
 
-#define PFT_SLOTS 4
-#define PFT_FRAGMENTS 64
-static struct pft {
-    int used, fec, k, z;
-    unsigned pseq, count, got;
-    size_t size;
-    uint8_t *part[PFT_FRAGMENTS];
-    size_t length[PFT_FRAGMENTS];
-} pft[PFT_SLOTS];
-
-static void pft_drop(struct pft *p)
-{
-    if (p->used && p->got < p->count) issue(ERROR, "pft-packet-lost", 1);
-    for (int i = 0; i < PFT_FRAGMENTS; i++) free(p->part[i]);
-    memset(p, 0, sizeof *p);
-}
-
-/* A packet with all its fragments. With Reed-Solomon the data is sent as it is, the parity after it in each chunk, and
- * nothing has to be rebuilt; a packet with a fragment missing is left to the Python receiver, which rebuilds it. */
-static int pft_packet(struct pft *p)
-{
-    static uint8_t packet[MAX_AF];
-    size_t length = 0;
-    if (!p->fec) {
-        for (unsigned i = 0; i < p->count; i++) {
-            if (length + p->length[i] > sizeof packet) return -1;
-            memcpy(packet + length, p->part[i], p->length[i]);
-            length += p->length[i];
-        }
-    } else {
-        size_t word = (size_t)p->k + 48, chunks = p->count * p->length[0] / word;
-        length = chunks * (size_t)p->k;
-        if (!chunks || length < (size_t)p->z + 12 || length > sizeof packet) return -1;
-        for (size_t number = 0; number < chunks; number++)
-            for (size_t i = 0; i < (size_t)p->k; i++) {
-                size_t at = number * word + i;
-                if (at / p->count >= p->length[at % p->count]) return -1;
-                packet[number * (size_t)p->k + i] = p->part[at % p->count][at / p->count];
-            }
-        length -= (size_t)p->z;
-    }
-    return af_packet(packet, length);
-}
-
-static int pft_fragment(const uint8_t *data, size_t size)
-{
-    static unsigned next_slot, last_done = 0x10000;
-    unsigned flags = (unsigned)data[10] << 8 | data[11], pseq = (unsigned)data[2] << 8 | data[3];
-    size_t index = (size_t)data[4] << 16 | (size_t)data[5] << 8 | data[6];
-    size_t count = (size_t)data[7] << 16 | (size_t)data[8] << 8 | data[9];
-    size_t header = 14 + (flags & 0x8000 ? 2 : 0) + (flags & 0x4000 ? 4 : 0), length = flags & 0x3FFF;
-    if (size != header + length || !length || crc16(data, header - 2) != (data[header - 2] << 8 | data[header - 1])) {
-        issue(ERROR, "pft-fragment", 1);
-        return -1;
-    }
-    if (index >= count || count > PFT_FRAGMENTS) { issue(ERROR, "pft-unsupported", 1); return -1; }
-    if (pseq == last_done) return -1;
-    struct pft *p = NULL;
-    for (int i = 0; i < PFT_SLOTS; i++)
-        if (pft[i].used && pft[i].pseq == pseq) p = &pft[i];
-    if (!p) {
-        p = &pft[next_slot++ % PFT_SLOTS];
-        pft_drop(p);
-        p->used = 1;
-        p->pseq = pseq;
-        p->count = (unsigned)count;
-        p->fec = (flags & 0x8000) != 0;
-        if (p->fec) { p->k = data[12]; p->z = data[13]; }
-        if (p->fec && (p->k < 1 || p->k > 207)) { issue(ERROR, "pft-fragment", 1); p->used = 0; return -1; }
-    }
-    if (count != p->count || p->part[index]) return -1;
-    p->part[index] = malloc(length);
-    if (!p->part[index]) return fail("out of memory", "");
-    memcpy(p->part[index], data + header, length);
-    p->length[index] = length;
-    if (++p->got < p->count) return -1;
-    last_done = pseq;
-    int code = pft_packet(p);
-    pft_drop(p);
-    return code;
-}
+static struct pft *pft;
 
 /* ---- input ---------------------------------------------------------------- */
 static int run_eti(FILE *in, uint8_t *data, size_t have)
@@ -496,7 +417,7 @@ static int run_edi(FILE *in, const uint8_t *first, size_t have)
             }
             if (!size) { issue(ERROR, "edi-junk", 1); at++; continue; }   /* up to the next mark */
             if (have - at < size) break;
-            int code = piece[0] == 'A' ? af_packet(piece, size) : pft_fragment(piece, size);
+            int code = piece[0] == 'A' ? af_packet(piece, size) : pft_fragment(pft, piece, size);
             if (code >= 0) return code;
             at += size;
         }
@@ -506,6 +427,20 @@ static int run_edi(FILE *in, const uint8_t *first, size_t have)
         size_t room = sizeof data - have, got = fread(data + have, 1, room < 512 ? room : 512, in);
         if (!got) { if (have) issue(ERROR, "truncated-frame", 1); return -1; }
         have += got;
+    }
+}
+
+/* One AF packet or PFT fragment a datagram, until nothing arrives for the silence asked for. */
+static int run_udp(int socket_number)
+{
+    static uint8_t data[PFT_PACKET_BYTES];
+    for (;;) {
+        long got = udp_receive(socket_number, data, sizeof data);
+        if (got <= 0) return -1;
+        int code = -1;
+        if (got >= 2 && data[0] == 'P' && data[1] == 'F') code = pft_fragment(pft, data, (size_t)got);
+        else code = af_packet(data, (size_t)got);
+        if (code >= 0) return code;
     }
 }
 
@@ -525,7 +460,7 @@ static void make_folder(const char *folder)
 
 /* ---- the command ---------------------------------------------------------- */
 static const char USAGE[] =
-    "usage: synwave-rx FILE|- [--list] [--service NAME|SID] [--subchannel N] [--first] [--component N]\n"
+    "usage: synwave-rx FILE|-|udp://[HOST]:PORT [--timeout SECONDS] [--list] [--service NAME|SID] [--subchannel N] [--first] [--component N]\n"
     "                  [--wav FILE] [--pcm FILE] [--out DIR] [--meter [SECONDS]] [--realtime] [--json] [--strict]\n";
 
 static int arguments(int argc, char **argv)
@@ -556,6 +491,7 @@ static int arguments(int argc, char **argv)
             else if (!strcmp(a, "--wav")) options.wav = value;
             else if (!strcmp(a, "--pcm")) options.pcm = value;
             else if (!strcmp(a, "--out")) options.out = value;
+            else if (!strcmp(a, "--timeout")) options.timeout = atof(value);
             else return 0;
         } else if (!options.input) {
             options.input = a;
@@ -578,21 +514,37 @@ int main(int argc, char **argv)
 #else
     signal(SIGPIPE, SIG_IGN);                        /* a player that stops is a write error, not a death */
 #endif
-    FILE *in = !strcmp(options.input, "-") ? stdin : fopen(options.input, "rb");
-    if (!in) return fail("cannot open ", options.input);
+    int network = -1;
+    FILE *in = NULL;
+    if (!strncmp(options.input, "udp://", 6)) {
+        network = udp_open(options.input + 6, options.timeout);
+        if (network < 0) return fail("cannot listen on ", options.input);
+    } else {
+        in = !strcmp(options.input, "-") ? stdin : fopen(options.input, "rb");
+        if (!in) return fail("cannot open ", options.input);
+    }
+    pft = pft_new(af_packet);
+    if (!pft) return fail("out of memory", "");
     sound = sound_new(options.wav, options.pcm, options.meter, options.realtime, say);
     if (options.out) make_folder(options.out);
     pad = pad_new(options.out, say);
     if (!sound || !pad) return fail("out of memory", "");
-    /* a live stream is taken as it arrives: no buffer of the library on the input */
-    if (in == stdin) setvbuf(in, NULL, _IONBF, 0);
-
-    static uint8_t data[ETI_BYTES];
-    size_t have = fread(data, 1, 2, in);
-    int edi = have == 2 && (!memcmp(data, "AF", 2) || !memcmp(data, "PF", 2));
-    int code = edi ? run_edi(in, data, have) : run_eti(in, data, have);
-    if (in != stdin) fclose(in);
-    for (int i = 0; i < PFT_SLOTS; i++) pft_drop(&pft[i]);
+    int code;
+    if (network >= 0) {
+        fprintf(stderr, "listening on %s\n", options.input);
+        code = run_udp(network);
+        udp_close(network);
+    } else {
+        /* a live stream is taken as it arrives: no buffer of the library on the input */
+        if (in == stdin) setvbuf(in, NULL, _IONBF, 0);
+        static uint8_t data[ETI_BYTES];
+        size_t have = fread(data, 1, 2, in);
+        int edi = have == 2 && (!memcmp(data, "AF", 2) || !memcmp(data, "PF", 2));
+        code = edi ? run_edi(in, data, have) : run_eti(in, data, have);
+        if (in != stdin) fclose(in);
+    }
+    if (code < 0) code = pft_flush(pft);
+    pft_free(pft);
 
     if (options.list) {
         list(stdout, options.json);
@@ -617,9 +569,9 @@ int main(int argc, char **argv)
     unsigned long errors = issue_total(ERROR), warnings = issue_total(WARNING);
     if (options.json) {
         fprintf(say, "{\"result\": \"%s\", \"errors\": %lu, \"warnings\": %lu, \"sub_channel\": %d, \"codec\": \"%s\", "
-                     "\"seconds\": %.3f, \"channels\": %u, \"labels\": %lu, \"pictures\": %lu, \"issues\": [",
+                     "\"seconds\": %.3f, \"channels\": %u, \"labels\": %lu, \"pictures\": %lu, \"tags\": %lu, \"issues\": [",
                 errors ? "FAIL" : "PASS", errors, warnings, chosen.sub_channel, chosen.layer2 ? "dab" : "dab+", seconds,
-                channels, pad_labels(pad), pad_pictures(pad));
+                channels, pad_labels(pad), pad_pictures(pad), pad_tags(pad));
         issues_print(say, 1);
         fputs("]}\n", say);
     } else {
@@ -629,7 +581,7 @@ int main(int argc, char **argv)
                     rms[0], rms[channels - 1], peak[0], peak[channels - 1]);
         else
             fprintf(say, "audio: none of sub-channel %d\n", chosen.sub_channel);
-        fprintf(say, "labels: %lu, pictures: %lu\n", pad_labels(pad), pad_pictures(pad));
+        fprintf(say, "labels: %lu, pictures: %lu, tags: %lu\n", pad_labels(pad), pad_pictures(pad), pad_tags(pad));
         issues_print(say, 0);
     }
     if (chosen.layer2) layer2_free(chosen.layer2);

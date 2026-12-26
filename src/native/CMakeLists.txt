@@ -12,7 +12,7 @@ project(synwave_tools_native LANGUAGES C)
 set(CMAKE_C_STANDARD 11)
 set(CMAKE_C_STANDARD_REQUIRED ON)
 
-add_executable(synwave-rx rx/main.c rx/common.c rx/fic.c rx/layer2.c rx/dabplus.c rx/pad.c rx/sound.c)
+add_executable(synwave-rx rx/main.c rx/common.c rx/fic.c rx/layer2.c rx/dabplus.c rx/pad.c rx/sound.c rx/pft.c rx/rs.c rx/udp.c)
 if(MSVC)
   message(FATAL_ERROR "synwave-rx is built with GCC or Clang")
 endif()
